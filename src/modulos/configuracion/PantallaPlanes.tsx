@@ -142,7 +142,7 @@ function DialogoPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () => vo
             <input
               type="number"
               min={0}
-              step={1000}
+              step={1}
               className={claseEntrada}
               value={datos.valor}
               onChange={(e) => setDatos((d) => ({ ...d, valor: numeroDe(e.target.value) ?? 0 }))}

@@ -218,7 +218,7 @@ export function DialogoVenta({
               className={claseEntrada}
               type="number"
               min={0}
-              step={1000}
+              step={1}
               value={recibidoTexto}
               onChange={(e) => setRecibidoTexto(e.target.value)}
             />

@@ -49,7 +49,13 @@ export function lineasRecibo(p: Parqueadero, e: Estadia, esCopia = false): Linea
   });
 }
 
-export async function lineasCierre(p: Parqueadero, turnoId: string, resumen: ResumenTurno, esCopia = false) {
+/** `ciego`: sin esperado ni diferencia, para el cierre que imprime el cajero. */
+export async function lineasCierre(
+  p: Parqueadero,
+  turnoId: string,
+  resumen: ResumenTurno,
+  { esCopia = false, ciego = false }: { esCopia?: boolean; ciego?: boolean } = {},
+) {
   const t = await obtenerTurno(turnoId);
   if (t.estado !== "cerrado" || !t.cerrado_en || !t.consecutivo_cierre)
     throw new Error("El turno no está cerrado");
@@ -66,6 +72,9 @@ export async function lineasCierre(p: Parqueadero, turnoId: string, resumen: Res
     efectivo_esperado: t.efectivo_esperado ?? 0,
     efectivo_contado: t.efectivo_contado ?? 0,
     diferencia: t.diferencia ?? 0,
+    ciego,
+    arqueo: t.arqueo ? (JSON.parse(t.arqueo) as Record<string, number>) : null,
+    cerradoPor: t.cerrado_por_nombre,
     esCopia,
   });
 }

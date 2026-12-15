@@ -39,3 +39,12 @@ export async function consultar<C extends Compilable<unknown>>(consulta: C): Pro
 export async function enTransaccion(consultas: Compilable<unknown>[]) {
   return nativo.transaccion(consultas.map(compilar));
 }
+
+/** Como `enTransaccion`, pero autorizada con el usuario y la clave de un administrador. */
+export async function enTransaccionAutorizada(
+  consultas: Compilable<unknown>[],
+  usuario: string,
+  clave: string,
+) {
+  return nativo.transaccionAutorizada(consultas.map(compilar), usuario, clave);
+}

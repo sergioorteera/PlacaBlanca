@@ -144,7 +144,7 @@ export function PanelEntrada({
             );
           })}
         </div>
-        {tipoSinTarifa && (
+        {texto.trim() !== "" && tipoSinTarifa && (
           <p className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             {nombreTipo} no tiene tarifa: la salida no se podrá cobrar hasta que el administrador la cree en
             Configuración, Tarifas.

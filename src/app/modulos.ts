@@ -1,5 +1,6 @@
 import type { Modulo } from "@/modulos/tipos";
 import { moduloInicio } from "@/modulos/inicio";
+import { moduloCaja } from "@/modulos/caja";
 import { moduloConfiguracion } from "@/modulos/configuracion";
 import { moduloMensualidades } from "@/modulos/mensualidades";
 import { moduloOperacion } from "@/modulos/operacion";
@@ -10,6 +11,7 @@ export const MODULOS: Modulo[] = [
   moduloInicio,
   moduloOperacion,
   moduloMensualidades,
+  moduloCaja,
   moduloConfiguracion,
   moduloUsuarios,
 ];

@@ -3,6 +3,7 @@
  * contando el efectivo. La base exige que todo quede a nombre de quien abrió el turno.
  */
 import { sql } from "kysely";
+import { type Conteo, conteoCompacto, totalConteo, validarConteo } from "@/core/caja/arqueo";
 import { ahoraIso } from "@/core/fechas";
 import { nuevoId } from "@/core/ids";
 import { type Sesion, exigir } from "@/core/permisos";
@@ -28,8 +29,9 @@ export async function obtenerTurno(id: string) {
     db
       .selectFrom("turnos")
       .innerJoin("usuarios", "usuarios.id", "turnos.usuario_id")
+      .leftJoin("usuarios as cp", "cp.id", "turnos.cerrado_por")
       .selectAll("turnos")
-      .select("usuarios.nombre as cajero")
+      .select(["usuarios.nombre as cajero", "cp.nombre as cerrado_por_nombre"])
       .where("turnos.id", "=", id),
   );
   if (!t) throw new Error("No se encontró el turno");
@@ -120,10 +122,20 @@ export type ResumenTurno = Awaited<ReturnType<typeof resumenTurno>>;
  * Cierra el turno: el esperado y la diferencia se calculan en la misma sentencia,
  * con los pagos tal como están en la base al momento de cerrar.
  */
-export async function cerrarTurno(sesion: Sesion | null, turnoId: string, efectivoContado: number) {
+export async function cerrarTurno(
+  sesion: Sesion | null,
+  turnoId: string,
+  efectivoContado: number,
+  arqueo: Conteo | null = null,
+) {
   const s = exigir(sesion, "operar");
   if (!Number.isInteger(efectivoContado) || efectivoContado < 0)
     throw new Error("El efectivo contado debe ser un valor en pesos");
+  if (arqueo) {
+    const error = validarConteo(arqueo);
+    if (error) throw new Error(error);
+    if (totalConteo(arqueo) !== efectivoContado) throw new Error("El arqueo no suma el efectivo contado");
+  }
   const esperado = efectivoEsperadoSql(turnoId);
   await enTransaccion([
     db
@@ -135,6 +147,8 @@ export async function cerrarTurno(sesion: Sesion | null, turnoId: string, efecti
         efectivo_esperado: esperado,
         diferencia: sql<number>`${efectivoContado} - ${esperado}`,
         consecutivo_cierre: siguienteNumero("cierre"),
+        arqueo: arqueo ? JSON.stringify(conteoCompacto(arqueo)) : null,
+        cerrado_por: s.usuario_id,
       })
       .where("id", "=", turnoId),
     avanzarConsecutivo("cierre"),

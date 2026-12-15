@@ -20,7 +20,7 @@ export function Marco() {
 
   return (
     <div className="flex h-full bg-slate-50 text-slate-900">
-      <nav className="flex w-56 flex-col gap-4 bg-slate-800 p-3 text-slate-100">
+      <nav className="flex w-56 shrink-0 flex-col gap-3 overflow-y-auto bg-slate-800 p-3 text-slate-100">
         <div className="px-3 py-2 text-lg font-bold">PlacaBlanca</div>
         {modulos.map((m) => (
           <div key={m.nombre}>

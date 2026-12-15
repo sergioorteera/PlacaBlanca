@@ -57,6 +57,9 @@ export const enEscritorio = isTauri;
 export const nativo = {
   consultar: (sql: string, params: readonly unknown[] = []) => invoke<Fila[]>("consultar", { sql, params }),
   transaccion: (sentencias: SentenciaSql[]) => invoke<ResultadoSentencia[]>("transaccion", { sentencias }),
+  /** La autoriza un administrador con su usuario y clave; corre a su nombre. */
+  transaccionAutorizada: (sentencias: SentenciaSql[], usuario: string, clave: string) =>
+    invoke<ResultadoSentencia[]>("transaccion_autorizada", { sentencias, usuario, clave }),
   estadoBase: () => invoke<EstadoBase>("estado_base"),
   imprimir: (trabajo: TrabajoImpresion) => invoke<number>("imprimir", { trabajo }),
   listarImpresoras: () => invoke<ImpresorasDisponibles>("listar_impresoras"),

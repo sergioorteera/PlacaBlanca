@@ -16,6 +16,7 @@ use db::{Base, EstadoBase, ResultadoSentencia, Sentencia};
 use error::{Error, Resultado};
 use impresion::Trabajo;
 use impresion::transporte::ImpresorasDisponibles;
+use permisos::Rol;
 use sesion::{CambiosUsuario, EstadoSesion, NuevoUsuario, Sesion};
 
 struct RutaBase(PathBuf);
@@ -39,6 +40,21 @@ async fn transaccion(
 ) -> Resultado<Vec<ResultadoSentencia>> {
     let s = sesion.exigir()?;
     base.transaccion(&sentencias, s.rol, &s.usuario_id)
+}
+
+/// Transacción que autoriza un administrador con su clave (anulaciones). Corre con el rol y
+/// a nombre del administrador, aunque la sesión sea de un cajero.
+#[tauri::command]
+async fn transaccion_autorizada(
+    base: State<'_, Base>,
+    sesion: State<'_, EstadoSesion>,
+    sentencias: Vec<Sentencia>,
+    usuario: String,
+    clave: String,
+) -> Resultado<Vec<ResultadoSentencia>> {
+    let s = sesion.exigir()?;
+    let admin = sesion::autorizar_admin(&base, &s, &usuario, &clave)?;
+    base.transaccion(&sentencias, Rol::Admin, &admin.usuario_id)
 }
 
 #[tauri::command]
@@ -162,6 +178,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             consultar,
             transaccion,
+            transaccion_autorizada,
             estado_base,
             imprimir,
             listar_impresoras,

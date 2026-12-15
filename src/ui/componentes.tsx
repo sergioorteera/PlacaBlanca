@@ -13,11 +13,12 @@ export function Boton({
   variante = "principal",
   className = "",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variante?: "principal" | "secundario" }) {
-  const estilos =
-    variante === "principal"
-      ? "bg-marca text-white hover:bg-blue-800"
-      : "border border-slate-300 bg-white text-slate-800 hover:bg-slate-100";
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variante?: "principal" | "secundario" | "peligro" }) {
+  const estilos = {
+    principal: "bg-marca text-white hover:bg-blue-800",
+    secundario: "border border-slate-300 bg-white text-slate-800 hover:bg-slate-100",
+    peligro: "bg-red-700 text-white hover:bg-red-800",
+  }[variante];
   return (
     <button
       className={`rounded px-4 py-2 text-sm font-medium disabled:opacity-50 ${estilos} ${className}`}
