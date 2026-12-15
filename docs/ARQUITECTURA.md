@@ -141,6 +141,28 @@ los días de su plan, que el plan sea del tipo del vehículo, que no se cruce co
 vehículo y que su pago sea uno solo y por su valor. Al registrar la entrada o la salida de una
 placa con mensualidad vigente no se cobra.
 
+## Caja
+
+- **Movimientos**: retiros (a caja fuerte) e ingresos (sencillo) quedan en `movimientos_caja`
+  dentro del turno abierto de quien los registra, con motivo, y no se modifican.
+- **Cierre ciego**: quien no tiene el permiso `ver_contabilidad` (el cajero) cierra contando el
+  efectivo sin ver cuánto debería haber; ni la pantalla ni el cierre impreso muestran el
+  recaudo ni la diferencia. El esperado (base + pagos en efectivo no anulados + ingresos -
+  retiros) lo verifica la base al cerrar, y el administrador revisa la diferencia en
+  Caja, Cierres de caja, donde también puede cerrar el turno de otro cajero.
+- **Arqueo**: el conteo opcional por denominación (`core/caja/arqueo.ts`) se guarda en
+  `turnos.arqueo` y debe sumar exactamente lo contado.
+- **Anulaciones**: cualquier operador puede pedir anular un recibo, un tiquete o una
+  mensualidad, pero lo autoriza un administrador con su usuario y clave en el momento. El
+  comando nativo `transaccion_autorizada` verifica esa clave en Rust (queda en `auditoria`
+  como `autorizar` o `autorizacion_fallida`) y ejecuta la transacción con el administrador
+  como usuario de la base; el registro en `anulaciones` guarda quién autorizó y quién pidió.
+  Esa clave solo sirve para anular: el autorizador nativo (`Modo::Anulacion`) solo deja
+  cambiar el estado de pagos, estadías y mensualidades y agregar anulaciones y auditoría.
+  Anular un recibo de salida anula también la estadía, y lo anulado deja de contar en la caja.
+  Un recibo de un turno ya cerrado no se anula (su caja ya cuadró): la devolución se registra
+  como un retiro del turno actual.
+
 ## Escalabilidad
 
 | Necesidad futura                | Cómo la soporta el diseño                                                                  |

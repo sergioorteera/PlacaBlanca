@@ -223,50 +223,102 @@ pub fn crear_primer_admin(base: &Base, mut n: NuevoUsuario) -> Resultado<Sesion>
     })
 }
 
-pub fn iniciar_sesion(base: &Base, usuario: &str, clave: &str) -> Resultado<Sesion> {
+/// Verifica usuario y clave de un usuario activo. Deja en auditoría el intento fallido con
+/// la acción `fallo`. No cambia la sesión abierta.
+fn verificar_credenciales(
+    c: &Connection,
+    usuario: &str,
+    clave: &str,
+    fallo: &str,
+) -> Resultado<Sesion> {
     let usuario = usuario.trim().to_lowercase();
+    let fila = c
+        .query_row(
+            "SELECT id, nombre, usuario, hash_clave, rol FROM usuarios WHERE usuario = ?1 AND activo = 1",
+            [&usuario],
+            |f| {
+                Ok((
+                    f.get::<_, String>(0)?,
+                    f.get::<_, String>(1)?,
+                    f.get::<_, String>(2)?,
+                    f.get::<_, String>(3)?,
+                    f.get::<_, String>(4)?,
+                ))
+            },
+        )
+        .optional()?;
+    // Mismo mensaje si el usuario no existe o la clave está mal: no se revela cuál falló.
+    let incorrecto = || Error::Permiso(CREDENCIALES_INCORRECTAS.into());
+    let Some((id, nombre, usuario, hash, rol)) = fila else {
+        // Se verifica contra un hash de relleno para tardar lo mismo que con un usuario real
+        // y no revelar cuáles usuarios existen.
+        let _ = verificar(clave, hash_de_relleno());
+        auditar(
+            c,
+            fallo,
+            None,
+            serde_json::json!({ "usuario": usuario }),
+            None,
+        )?;
+        return Err(incorrecto());
+    };
+    if !verificar(clave, &hash) {
+        auditar(c, fallo, Some(&id), serde_json::json!({}), None)?;
+        return Err(incorrecto());
+    }
+    Ok(Sesion {
+        usuario_id: id,
+        nombre,
+        usuario,
+        rol: Rol::desde_texto(&rol)?,
+    })
+}
+
+pub fn iniciar_sesion(base: &Base, usuario: &str, clave: &str) -> Resultado<Sesion> {
     base.con(|c| {
-        let fila = c
-            .query_row(
-                "SELECT id, nombre, usuario, hash_clave, rol FROM usuarios WHERE usuario = ?1 AND activo = 1",
-                [&usuario],
-                |f| {
-                    Ok((
-                        f.get::<_, String>(0)?,
-                        f.get::<_, String>(1)?,
-                        f.get::<_, String>(2)?,
-                        f.get::<_, String>(3)?,
-                        f.get::<_, String>(4)?,
-                    ))
-                },
-            )
-            .optional()?;
-        // Mismo mensaje si el usuario no existe o la clave está mal: no se revela cuál falló.
-        let incorrecto = || Error::Permiso("Usuario o clave incorrectos".into());
-        let Some((id, nombre, usuario, hash, rol)) = fila else {
-            // Se verifica contra un hash de relleno para tardar lo mismo que con un usuario real
-            // y no revelar cuáles usuarios existen.
-            let _ = verificar(clave, hash_de_relleno());
+        let s = verificar_credenciales(c, usuario, clave, "inicio_fallido")?;
+        auditar(
+            c,
+            "iniciar_sesion",
+            Some(&s.usuario_id),
+            serde_json::json!({}),
+            Some(&s.usuario_id),
+        )?;
+        Ok(s)
+    })
+}
+
+const CREDENCIALES_INCORRECTAS: &str = "Usuario o clave incorrectos";
+
+/// Un administrador autoriza con su usuario y clave una acción que pidió quien tiene la
+/// sesión (por ejemplo, una anulación en la caja de un cajero). Devuelve al administrador.
+pub fn autorizar_admin(
+    base: &Base,
+    solicitante: &Sesion,
+    usuario: &str,
+    clave: &str,
+) -> Resultado<Sesion> {
+    base.con(|c| {
+        let admin = verificar_credenciales(c, usuario, clave, "autorizacion_fallida")?;
+        if admin.rol != Rol::Admin {
             auditar(
                 c,
-                "inicio_fallido",
-                None,
-                serde_json::json!({ "usuario": usuario }),
-                None,
+                "autorizacion_fallida",
+                Some(&admin.usuario_id),
+                serde_json::json!({ "motivo": "no es administrador" }),
+                Some(&solicitante.usuario_id),
             )?;
-            return Err(incorrecto());
-        };
-        if !verificar(clave, &hash) {
-            auditar(c, "inicio_fallido", Some(&id), serde_json::json!({}), None)?;
-            return Err(incorrecto());
+            // El mismo mensaje que una clave equivocada: no revela si la clave del otro es correcta.
+            return Err(Error::Permiso(CREDENCIALES_INCORRECTAS.into()));
         }
-        auditar(c, "iniciar_sesion", Some(&id), serde_json::json!({}), Some(&id))?;
-        Ok(Sesion {
-            usuario_id: id,
-            nombre,
-            usuario,
-            rol: Rol::desde_texto(&rol)?,
-        })
+        auditar(
+            c,
+            "autorizar",
+            Some(&admin.usuario_id),
+            serde_json::json!({ "solicitante": solicitante.usuario_id }),
+            Some(&admin.usuario_id),
+        )?;
+        Ok(admin)
     })
 }
 
@@ -529,5 +581,26 @@ mod pruebas {
                 "crear_usuario"
             ]
         );
+    }
+
+    #[test]
+    fn solo_un_administrador_autoriza_y_queda_en_auditoria() {
+        let (base, admin) = base_con_admin();
+        let cajero = crear_usuario(&base, &admin, nuevo("caja", Rol::Cajero)).unwrap();
+        let e = autorizar_admin(&base, &cajero, "caja", "clave123").unwrap_err();
+        assert!(e.to_string().contains("incorrectos"), "{e}");
+        assert!(autorizar_admin(&base, &cajero, "admin", "mala").is_err());
+        let a = autorizar_admin(&base, &cajero, "ADMIN", "clave123").unwrap();
+        assert_eq!(a.usuario_id, admin.usuario_id);
+        let (autorizadas, fallidas): (i64, i64) = base
+            .con(|c| {
+                Ok(c.query_row(
+                    "SELECT sum(accion = 'autorizar'), sum(accion = 'autorizacion_fallida') FROM auditoria",
+                    [],
+                    |f| Ok((f.get(0)?, f.get(1)?)),
+                )?)
+            })
+            .unwrap();
+        assert_eq!((autorizadas, fallidas), (1, 2));
     }
 }

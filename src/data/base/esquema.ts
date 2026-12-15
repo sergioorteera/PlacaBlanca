@@ -137,6 +137,9 @@ export interface TablaTurnos {
   diferencia: number | null;
   estado: "abierto" | "cerrado";
   consecutivo_cierre: string | null;
+  /** Conteo de billetes y monedas del cierre, en JSON. */
+  arqueo: string | null;
+  cerrado_por: string | null;
 }
 
 export interface TablaPagos {
@@ -167,11 +170,13 @@ export interface TablaMovimientosCaja {
 
 export interface TablaAnulaciones {
   id: string;
-  entidad: "pago" | "estadia";
+  entidad: "pago" | "estadia" | "suscripcion";
   entidad_id: string;
   motivo: string;
   fecha: string;
   usuario_admin_id: string;
+  /** Quien pidió la anulación (el cajero de la sesión), si no fue el mismo administrador. */
+  solicitante_id: string | null;
 }
 
 export interface TablaCategoriasGasto {

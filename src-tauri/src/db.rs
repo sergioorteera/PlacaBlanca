@@ -38,6 +38,7 @@ pub const MIGRACIONES: &[(&str, &str)] = &[
         "0005_mensualidades",
         include_str!("../../migrations/0005_mensualidades.sql"),
     ),
+    ("0006_caja", include_str!("../../migrations/0006_caja.sql")),
 ];
 
 pub struct Base {
@@ -145,6 +146,26 @@ impl Base {
         rol: Rol,
         usuario_id: &str,
     ) -> Resultado<Vec<ResultadoSentencia>> {
+        self.transaccion_modo(sentencias, rol, Modo::Escritura(rol), usuario_id)
+    }
+
+    /// Anulación autorizada por un administrador: corre a su nombre y con su rol para la base,
+    /// pero el autorizador solo deja escribir lo que una anulación necesita.
+    pub fn transaccion_anulacion(
+        &self,
+        sentencias: &[Sentencia],
+        admin_id: &str,
+    ) -> Resultado<Vec<ResultadoSentencia>> {
+        self.transaccion_modo(sentencias, Rol::Admin, Modo::Anulacion, admin_id)
+    }
+
+    fn transaccion_modo(
+        &self,
+        sentencias: &[Sentencia],
+        rol: Rol,
+        modo: Modo,
+        usuario_id: &str,
+    ) -> Resultado<Vec<ResultadoSentencia>> {
         let fijar = |u: Option<(String, Rol)>| {
             if let Ok(mut actual) = self.usuario_actual.lock() {
                 *actual = u;
@@ -154,7 +175,7 @@ impl Base {
         // (los comandos son asíncronos) nunca ven el usuario de la otra.
         self.con(|c| {
             fijar(Some((usuario_id.to_owned(), rol)));
-            let resultado = Self::transaccion_en(c, sentencias, rol, usuario_id);
+            let resultado = Self::transaccion_en(c, sentencias, modo, usuario_id);
             fijar(None);
             resultado
         })
@@ -163,7 +184,7 @@ impl Base {
     fn transaccion_en(
         c: &mut Connection,
         sentencias: &[Sentencia],
-        rol: Rol,
+        modo: Modo,
         usuario_id: &str,
     ) -> Resultado<Vec<ResultadoSentencia>> {
         c.execute_batch("BEGIN IMMEDIATE")?;
@@ -172,7 +193,7 @@ impl Base {
                 c.query_row("SELECT coalesce(max(rowid), 0) FROM auditoria", [], |f| {
                     f.get(0)
                 })?;
-            let resultados = con_autorizador(c, Modo::Escritura(rol), |c| {
+            let resultados = con_autorizador(c, modo, |c| {
                 sentencias
                     .iter()
                     .map(|s| ejecutar(c, &s.sql, &s.params))
@@ -664,7 +685,7 @@ mod pruebas_operacion {
             &b,
             Rol::Cajero,
             "otro",
-            "UPDATE turnos SET estado = 'cerrado', cerrado_en = 'x', efectivo_esperado = 0, efectivo_contado = 0 WHERE id = 't1'",
+            "UPDATE turnos SET estado = 'cerrado', cerrado_por = 'otro', cerrado_en = 'x', efectivo_esperado = 0, efectivo_contado = 0 WHERE id = 't1'",
         ));
         assert!(e.contains("Solo quien abrió"), "{e}");
         let e = error(correr(
@@ -680,22 +701,30 @@ mod pruebas_operacion {
             &b,
             Rol::Cajero,
             "otro",
-            "UPDATE turnos SET estado = 'cerrado', cerrado_en = 'x', efectivo_esperado = 5, efectivo_contado = 5, diferencia = 0 WHERE id = 't2'",
+            "UPDATE turnos SET estado = 'cerrado', cerrado_por = 'otro', cerrado_en = 'x', efectivo_esperado = 5, efectivo_contado = 5, diferencia = 0 WHERE id = 't2'",
         ));
         assert!(e.contains("efectivo esperado no coincide"), "{e}");
         let e = error(correr(
             &b,
             Rol::Cajero,
             "otro",
-            "UPDATE turnos SET estado = 'cerrado', cerrado_en = 'x', efectivo_esperado = 0, efectivo_contado = 5, diferencia = 0 WHERE id = 't2'",
+            "UPDATE turnos SET estado = 'cerrado', cerrado_por = 'otro', cerrado_en = 'x', efectivo_esperado = 0, efectivo_contado = 5, diferencia = 0 WHERE id = 't2'",
         ));
         assert!(e.contains("efectivo esperado no coincide"), "{e}");
+        // El cierre queda a nombre de quien cierra.
+        let e = error(correr(
+            &b,
+            Rol::Cajero,
+            "otro",
+            "UPDATE turnos SET estado = 'cerrado', cerrado_por = 'cajero', cerrado_en = 'x', efectivo_esperado = 0, efectivo_contado = 0, diferencia = 0 WHERE id = 't2'",
+        ));
+        assert!(e.contains("a nombre de quien cierra"), "{e}");
         // El administrador cierra el turno que un cajero dejó abierto.
         correr(
             &b,
             Rol::Admin,
             "admin",
-            "UPDATE turnos SET estado = 'cerrado', cerrado_en = 'x', efectivo_esperado = 0, efectivo_contado = 5, diferencia = 5 WHERE id = 't2'",
+            "UPDATE turnos SET estado = 'cerrado', cerrado_por = 'admin', cerrado_en = 'x', efectivo_esperado = 0, efectivo_contado = 5, diferencia = 5 WHERE id = 't2'",
         )
         .unwrap();
         let e = error(correr(
@@ -709,7 +738,7 @@ mod pruebas_operacion {
             &b,
             Rol::Cajero,
             "cajero",
-            "UPDATE turnos SET estado = 'cerrado', cerrado_en = 'x', efectivo_esperado = 0, efectivo_contado = 0, diferencia = 0 WHERE id = 't1'",
+            "UPDATE turnos SET estado = 'cerrado', cerrado_por = 'cajero', cerrado_en = 'x', efectivo_esperado = 0, efectivo_contado = 0, diferencia = 0 WHERE id = 't1'",
         )
         .unwrap();
         let e = error(correr(

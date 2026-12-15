@@ -129,6 +129,12 @@ export interface DatosCierre {
   efectivo_esperado: number;
   efectivo_contado: number;
   diferencia: number;
+  /** Cierre ciego: el cajero no ve el esperado ni la diferencia; los revisa el administrador. */
+  ciego?: boolean;
+  /** Billetes y monedas contados, si se hizo arqueo. */
+  arqueo?: Record<string, number> | null;
+  /** Quien cerró, si no fue el mismo cajero (el administrador). */
+  cerradoPor?: string | null;
   esCopia?: boolean;
 }
 
@@ -145,30 +151,55 @@ export function plantillaCierre(p: DatosParqueadero, ancho: AnchoPapel, c: Datos
       : c.diferencia > 0
         ? `Sobran ${formatearPesos(c.diferencia)}`
         : `Faltan ${formatearPesos(-c.diferencia)}`;
-  return [
+  const lineas: Linea[] = [
     ...encabezado(p, ancho),
     ...titulo(`CIERRE DE TURNO ${c.consecutivo_cierre}`, c.esCopia),
     fila("Cajero", c.cajero),
+  ];
+  if (c.cerradoPor && c.cerradoPor !== c.cajero) lineas.push(fila("Cerró", c.cerradoPor));
+  lineas.push(
     fila("Apertura", formatearFechaHora(c.abierto_en)),
     fila("Cierre", formatearFechaHora(c.cerrado_en)),
     fila("Entradas", String(c.entradas)),
     fila("Salidas", String(c.salidas)),
     separador(cols),
-    { tipo: "texto", texto: "RECAUDO POR MEDIO DE PAGO", negrita: true },
-    ...c.porMedio.map((m) => fila(`${m.nombre} (${m.cantidad})`, formatearPesos(m.total))),
-    fila("Total recaudado", formatearPesos(c.total), true),
-    separador(cols),
+  );
+  if (!c.ciego) {
+    lineas.push(
+      { tipo: "texto", texto: "RECAUDO POR MEDIO DE PAGO", negrita: true },
+      ...c.porMedio.map((m) => fila(`${m.nombre} (${m.cantidad})`, formatearPesos(m.total))),
+      fila("Total recaudado", formatearPesos(c.total), true),
+      separador(cols),
+    );
+  }
+  if (c.arqueo && Object.keys(c.arqueo).length > 0) {
+    lineas.push({ tipo: "texto", texto: "ARQUEO", negrita: true });
+    for (const [den, cant] of Object.entries(c.arqueo).sort((a, b) => Number(b[0]) - Number(a[0])))
+      lineas.push(fila(`${cant} x ${formatearPesos(Number(den))}`, formatearPesos(cant * Number(den))));
+    lineas.push(separador(cols));
+  }
+  lineas.push(
     { tipo: "texto", texto: "EFECTIVO EN CAJA", negrita: true },
     fila("Base inicial", formatearPesos(c.base_inicial)),
-    fila("Esperado", formatearPesos(c.efectivo_esperado)),
-    fila("Contado", formatearPesos(c.efectivo_contado)),
-    fila("Diferencia", diferencia, true),
+  );
+  if (c.ciego) {
+    lineas.push(fila("Contado", formatearPesos(c.efectivo_contado), true));
+    lineas.push(...parrafo("Cierre ciego: la diferencia la revisa el administrador.", ancho));
+  } else {
+    lineas.push(
+      fila("Esperado", formatearPesos(c.efectivo_esperado)),
+      fila("Contado", formatearPesos(c.efectivo_contado)),
+      fila("Diferencia", diferencia, true),
+    );
+  }
+  lineas.push(
     { tipo: "avanzar", lineas: 2 },
     { tipo: "texto", texto: "_".repeat(Math.min(30, cols)), ...centro },
     { tipo: "texto", texto: "Firma del cajero", ...centro },
     { tipo: "avanzar", lineas: 3 },
     { tipo: "corte" },
-  ];
+  );
+  return lineas;
 }
 
 export interface DatosReciboMensualidad {

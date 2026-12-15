@@ -240,6 +240,7 @@ export function PanelSalida({
                           key={b}
                           type="button"
                           variante="secundario"
+                          className="whitespace-nowrap"
                           onClick={() => setRecibidoTexto(String(b))}
                         >
                           {formatearPesos(b)}

@@ -42,6 +42,9 @@ pub enum Modo {
     Lectura,
     /// `transaccion`: lectura y escritura según el rol.
     Escritura(Rol),
+    /// `transaccion_autorizada`: la clave del administrador autoriza anular y nada más. Solo
+    /// cambia el estado de pagos, estadías y mensualidades, y agrega anulaciones y auditoría.
+    Anulacion,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -71,10 +74,25 @@ pub const SOLO_ADMIN_MSG: &str = "Esta acción es solo para el administrador";
 pub const USUARIOS_MSG: &str = "Los usuarios solo se modifican desde las opciones de usuarios";
 pub const AUDITORIA_MSG: &str = "La auditoría no se puede modificar";
 pub const NO_PERMITIDA: &str = "La sentencia no está permitida desde la interfaz";
+pub const SOLO_ANULAR: &str = "La autorización del administrador solo sirve para anular";
+
+fn escribir_anulacion(tabla: &str, columna: Option<&str>) -> Decision {
+    let permitido = match columna {
+        None => matches!(tabla, "anulaciones" | "auditoria"),
+        Some(c) => matches!(tabla, "pagos" | "estadias" | "suscripciones") && c == "estado",
+    };
+    if permitido {
+        Decision::Permitir
+    } else {
+        Decision::Negar(SOLO_ANULAR)
+    }
+}
 
 fn escribir(modo: Modo, tabla: &str, columna: Option<&str>) -> Decision {
-    let Modo::Escritura(rol) = modo else {
-        return Decision::Negar(SOLO_LECTURA);
+    let rol = match modo {
+        Modo::Lectura => return Decision::Negar(SOLO_LECTURA),
+        Modo::Anulacion => return escribir_anulacion(tabla, columna),
+        Modo::Escritura(rol) => rol,
     };
     if tabla == "usuarios" {
         return Decision::Negar(USUARIOS_MSG);
@@ -123,7 +141,7 @@ pub fn decidir(modo: Modo, accion: &AuthAction<'_>) -> Decision {
         } => escribir(modo, table_name, Some(column_name)),
         AuthAction::Delete { .. } => Decision::Negar(match modo {
             Modo::Lectura => SOLO_LECTURA,
-            Modo::Escritura(_) => NADA_SE_BORRA,
+            Modo::Escritura(_) | Modo::Anulacion => NADA_SE_BORRA,
         }),
         // PRAGMA, ATTACH, CREATE, DROP, ALTER, BEGIN, SAVEPOINT...
         _ => Decision::Negar(NO_PERMITIDA),
@@ -202,6 +220,32 @@ mod pruebas {
                 Decision::Permitir
             );
         }
+    }
+
+    #[test]
+    fn la_autorizacion_solo_sirve_para_anular() {
+        let m = Modo::Anulacion;
+        assert_eq!(decidir(m, &update("pagos", "estado")), Decision::Permitir);
+        assert_eq!(
+            decidir(m, &update("suscripciones", "estado")),
+            Decision::Permitir
+        );
+        let ins = |t| AuthAction::Insert { table_name: t };
+        assert_eq!(decidir(m, &ins("anulaciones")), Decision::Permitir);
+        assert_eq!(decidir(m, &ins("auditoria")), Decision::Permitir);
+        assert_eq!(
+            decidir(m, &update("pagos", "valor")),
+            Decision::Negar(SOLO_ANULAR)
+        );
+        assert_eq!(
+            decidir(m, &update("tarifas", "valor")),
+            Decision::Negar(SOLO_ANULAR)
+        );
+        assert_eq!(decidir(m, &ins("pagos")), Decision::Negar(SOLO_ANULAR));
+        assert_eq!(
+            decidir(m, &update("usuarios", "rol")),
+            Decision::Negar(SOLO_ANULAR)
+        );
     }
 
     #[test]
