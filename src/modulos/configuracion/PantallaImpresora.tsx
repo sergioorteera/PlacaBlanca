@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Aviso, Boton, Campo, Tarjeta, claseEntrada, mensajeError } from "@/ui/componentes";
+import { Aviso, Boton, Campo, Encabezado, Tarjeta, claseEntrada, mensajeError } from "@/ui/componentes";
 import { ahoraIso } from "@/core/fechas";
 import {
   type ConfigImpresora,
@@ -15,6 +15,7 @@ import { imprimirDocumento } from "@/data/repositorios/impresiones";
 import { enEscritorio } from "@/data/plataforma/nativo";
 import { guardarImpresora, obtenerParqueadero } from "@/data/repositorios/parqueadero";
 import { claves, useImpresorasDisponibles, useParqueadero } from "@/modulos/parqueadero/consultas";
+import { useSesion } from "@/modulos/acceso/sesion";
 
 const NOMBRES_CONEXION: Record<TipoConexion, string> = {
   ninguna: "Sin impresora",
@@ -39,6 +40,7 @@ const CONFIG_INICIAL: ConfigImpresora = {
 
 export function PantallaImpresora() {
   const activo = enEscritorio();
+  const sesion = useSesion();
   const qc = useQueryClient();
   const parqueadero = useParqueadero();
   const disponibles = useImpresorasDisponibles();
@@ -64,7 +66,7 @@ export function PantallaImpresora() {
     : validacion.error.issues.find((i) => i.path[0] === "destino")?.message;
 
   const guardar = useMutation({
-    mutationFn: () => guardarImpresora(esquemaImpresora.parse(config)),
+    mutationFn: () => guardarImpresora(sesion, esquemaImpresora.parse(config)),
     onSuccess: () => qc.invalidateQueries({ queryKey: claves.parqueadero }),
   });
 
@@ -81,11 +83,11 @@ export function PantallaImpresora() {
 
   const probar = useMutation({
     mutationFn: async () => {
-      await guardarImpresora(esquemaImpresora.parse(config));
+      await guardarImpresora(sesion, esquemaImpresora.parse(config));
       // Se arma al imprimir, con la hora y los datos actuales (la vista previa puede ser de antes).
       const p = await obtenerParqueadero();
       const lineas = plantillaPrueba(p, p.ancho_papel, ahoraIso());
-      await imprimirDocumento(p, lineas, { tipo: "prueba", id: null });
+      await imprimirDocumento(p, lineas, { tipo: "prueba", id: null, usuarioId: sesion?.usuario_id });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: claves.parqueadero }),
   });
@@ -99,7 +101,7 @@ export function PantallaImpresora() {
   return (
     <div className="grid max-w-5xl grid-cols-[1fr_auto] gap-6">
       <div>
-        <h1 className="mb-6 text-2xl font-bold">Impresora de recibos</h1>
+        <Encabezado titulo="Impresora de recibos" descripcion="Conexión, papel y prueba de impresión" />
         <Tarjeta titulo="Conexión">
           <Campo etiqueta="Tipo de conexión">
             <select

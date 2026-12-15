@@ -1,7 +1,8 @@
-import { ahoraIso } from "@/core/fechas";
-import { nuevoId } from "@/core/ids";
+import type { DatosParqueaderoForm } from "@/core/configuracion/esquemas";
 import type { ConfigImpresora } from "@/core/impresion/configuracion";
+import { type Sesion, exigir } from "@/core/permisos";
 import { db, consultar, enTransaccion } from "@/data/base/sql";
+import { registroAuditoria } from "./auditoria";
 
 export async function obtenerParqueadero() {
   const [fila] = await consultar(db.selectFrom("parqueadero").selectAll().limit(1));
@@ -15,9 +16,19 @@ export async function obtenerOcupacion() {
   return consultar(db.selectFrom("v_ocupacion").selectAll().orderBy("nombre"));
 }
 
+export async function guardarDatosParqueadero(sesion: Sesion | null, datos: DatosParqueaderoForm) {
+  const s = exigir(sesion, "configurar");
+  const p = await obtenerParqueadero();
+  await enTransaccion([
+    db.updateTable("parqueadero").set(datos).where("id", "=", p.id),
+    registroAuditoria(s, "configurar_parqueadero", "parqueadero", p.id, datos),
+  ]);
+}
+
 /** Guarda la impresora y deja el cambio en auditoría, en una sola transacción. */
-export async function guardarImpresora(c: ConfigImpresora) {
-  const parqueadero = await obtenerParqueadero();
+export async function guardarImpresora(sesion: Sesion | null, c: ConfigImpresora) {
+  const s = exigir(sesion, "configurar");
+  const p = await obtenerParqueadero();
   await enTransaccion([
     db
       .updateTable("parqueadero")
@@ -28,15 +39,7 @@ export async function guardarImpresora(c: ConfigImpresora) {
         pagina_codigos: c.paginaCodigos,
         numero_pagina_codigos: c.numeroPaginaCodigos,
       })
-      .where("id", "=", parqueadero.id),
-    db.insertInto("auditoria").values({
-      id: nuevoId(),
-      fecha: ahoraIso(),
-      accion: "configurar_impresora",
-      entidad: "parqueadero",
-      entidad_id: parqueadero.id,
-      datos: JSON.stringify(c),
-      usuario_id: null,
-    }),
+      .where("id", "=", p.id),
+    registroAuditoria(s, "configurar_impresora", "parqueadero", p.id, c),
   ]);
 }

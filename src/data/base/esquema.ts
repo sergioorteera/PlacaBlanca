@@ -16,6 +16,7 @@ export interface TablaParqueadero {
   numero_pagina_codigos: number;
   impresora_conexion: "ninguna" | "usb" | "red" | "spooler" | "archivo";
   impresora_destino: string;
+  minutos_bloqueo: number;
   unica: 1;
 }
 

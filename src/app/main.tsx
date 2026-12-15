@@ -1,8 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { RouterProvider } from "@tanstack/react-router";
-import { router } from "./router";
+import { Acceso } from "./Acceso";
 import "@/ui/estilos.css";
 
 const clienteConsultas = new QueryClient({
@@ -12,7 +11,7 @@ const clienteConsultas = new QueryClient({
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <QueryClientProvider client={clienteConsultas}>
-      <RouterProvider router={router} />
+      <Acceso />
     </QueryClientProvider>
   </React.StrictMode>,
 );

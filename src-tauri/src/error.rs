@@ -10,6 +10,8 @@ pub enum Error {
     #[error("Error de impresión: {0}")]
     Impresion(String),
     #[error("{0}")]
+    Permiso(String),
+    #[error("{0}")]
     Otro(String),
 }
 

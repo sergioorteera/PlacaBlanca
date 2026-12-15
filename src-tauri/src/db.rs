@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::error::{Error, Resultado};
+use crate::permisos::{self, Rol};
 
 /// Migraciones embebidas en el ejecutable, en orden. Nunca se edita una ya publicada:
 /// todo cambio va en un archivo nuevo con el siguiente número.
@@ -21,6 +22,10 @@ pub const MIGRACIONES: &[(&str, &str)] = &[
     (
         "0002_datos_iniciales",
         include_str!("../../migrations/0002_datos_iniciales.sql"),
+    ),
+    (
+        "0003_usuarios_y_configuracion",
+        include_str!("../../migrations/0003_usuarios_y_configuracion.sql"),
     ),
 ];
 
@@ -78,7 +83,7 @@ impl Base {
         })
     }
 
-    fn con<T>(&self, f: impl FnOnce(&mut Connection) -> Resultado<T>) -> Resultado<T> {
+    pub(crate) fn con<T>(&self, f: impl FnOnce(&mut Connection) -> Resultado<T>) -> Resultado<T> {
         let mut guard = self
             .conexion
             .lock()
@@ -86,17 +91,23 @@ impl Base {
         f(&mut guard)
     }
 
+    /// Solo lectura: una sentencia que escriba se rechaza.
     pub fn consultar(&self, sql: &str, params: &[Value]) -> Resultado<Vec<Map<String, Value>>> {
-        self.con(|c| Ok(ejecutar(c, sql, params)?.filas))
+        self.con(|c| Ok(ejecutar(c, sql, params, Escritura::Prohibida)?.filas))
     }
 
     /// Ejecuta todas las sentencias en una sola transacción: o quedan todas o ninguna.
-    pub fn transaccion(&self, sentencias: &[Sentencia]) -> Resultado<Vec<ResultadoSentencia>> {
+    /// Cada escritura se verifica contra el rol de quien tiene la sesión.
+    pub fn transaccion(
+        &self,
+        sentencias: &[Sentencia],
+        rol: Rol,
+    ) -> Resultado<Vec<ResultadoSentencia>> {
         self.con(|c| {
             let tx = c.transaction()?;
             let mut resultados = Vec::with_capacity(sentencias.len());
             for s in sentencias {
-                resultados.push(ejecutar(&tx, &s.sql, &s.params)?);
+                resultados.push(ejecutar(&tx, &s.sql, &s.params, Escritura::ConRol(rol))?);
             }
             tx.commit()?;
             Ok(resultados)
@@ -170,15 +181,41 @@ fn a_json(v: ValueRef<'_>) -> Value {
     }
 }
 
-fn ejecutar(c: &Connection, sql: &str, params: &[Value]) -> Resultado<ResultadoSentencia> {
+enum Escritura {
+    Prohibida,
+    ConRol(Rol),
+}
+
+/// Columnas que nunca salen de la capa nativa.
+const COLUMNAS_OCULTAS: &[&str] = &["hash_clave"];
+
+fn ejecutar(
+    c: &Connection,
+    sql: &str,
+    params: &[Value],
+    escritura: Escritura,
+) -> Resultado<ResultadoSentencia> {
     let valores = params.iter().map(a_sql).collect::<Resultado<Vec<_>>>()?;
     let mut stmt = c.prepare(sql)?;
+    if !stmt.readonly() {
+        match escritura {
+            Escritura::Prohibida => {
+                return Err(Error::Permiso(
+                    "Las consultas solo pueden leer datos".into(),
+                ));
+            }
+            Escritura::ConRol(rol) => permisos::verificar_escritura(sql, rol)?,
+        }
+    }
     let columnas: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
     let mut filas = Vec::new();
     let mut rows = stmt.query(params_from_iter(valores))?;
     while let Some(fila) = rows.next()? {
         let mut obj = Map::with_capacity(columnas.len());
         for (i, nombre) in columnas.iter().enumerate() {
+            if COLUMNAS_OCULTAS.contains(&nombre.as_str()) {
+                continue;
+            }
             obj.insert(nombre.clone(), a_json(fila.get_ref(i)?));
         }
         filas.push(obj);
@@ -198,6 +235,51 @@ mod pruebas {
             sql: sql.into(),
             params,
         }
+    }
+
+    impl Base {
+        fn transaccion_admin(&self, s: &[Sentencia]) -> Resultado<Vec<ResultadoSentencia>> {
+            self.transaccion(s, Rol::Admin)
+        }
+    }
+
+    #[test]
+    fn consultar_no_escribe() {
+        let base = Base::en_memoria().unwrap();
+        let e = base
+            .consultar("UPDATE parqueadero SET nombre = 'x'", &[])
+            .unwrap_err();
+        assert!(e.to_string().contains("solo pueden leer"));
+    }
+
+    #[test]
+    fn nunca_devuelve_el_hash_de_la_clave() {
+        let base = Base::en_memoria().unwrap();
+        base.con(|c| {
+            c.execute(
+                "INSERT INTO usuarios (id, nombre, usuario, hash_clave, rol, creado_en) VALUES ('u', 'U', 'u', 'secreto', 'admin', 'x')",
+                [],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+        let filas = base.consultar("SELECT * FROM usuarios", &[]).unwrap();
+        assert!(filas[0].get("hash_clave").is_none());
+        assert_eq!(filas[0]["usuario"], json!("u"));
+    }
+
+    #[test]
+    fn cajero_no_puede_cambiar_tarifas_en_transaccion() {
+        let base = Base::en_memoria().unwrap();
+        let r = base.transaccion(
+            &[s("UPDATE tarifas SET vigente_hasta = ?", vec![json!("x")])],
+            Rol::Cajero,
+        );
+        assert!(
+            r.unwrap_err()
+                .to_string()
+                .contains("solo para el administrador")
+        );
     }
 
     #[test]
@@ -227,7 +309,7 @@ mod pruebas {
     #[test]
     fn llaves_foraneas_activas() {
         let base = Base::en_memoria().unwrap();
-        let r = base.transaccion(&[s(
+        let r = base.transaccion_admin(&[s(
             "INSERT INTO vehiculos (id, placa, tipo_vehiculo_id) VALUES (?, ?, ?)",
             vec![json!("v1"), json!("ABC123"), json!("no-existe")],
         )]);
@@ -237,7 +319,7 @@ mod pruebas {
     #[test]
     fn transaccion_es_todo_o_nada() {
         let base = Base::en_memoria().unwrap();
-        let r = base.transaccion(&[
+        let r = base.transaccion_admin(&[
             s(
                 "UPDATE consecutivos SET siguiente = siguiente + 1 WHERE nombre = ?",
                 vec![json!("tiquete")],
@@ -258,7 +340,7 @@ mod pruebas {
     fn devuelve_filas_de_returning_y_cambios() {
         let base = Base::en_memoria().unwrap();
         let r = base
-            .transaccion(&[s(
+            .transaccion_admin(&[s(
                 "UPDATE consecutivos SET siguiente = siguiente + 1 WHERE nombre = ? RETURNING prefijo, siguiente - 1 AS numero",
                 vec![json!("recibo")],
             )])

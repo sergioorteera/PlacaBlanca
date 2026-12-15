@@ -57,7 +57,146 @@ export function Aviso({ tipo, children }: { tipo: "exito" | "error"; children: R
 
 /** Los errores de Rust llegan como texto; los de JS como Error. */
 export function mensajeError(e: unknown): string {
-  if (typeof e === "string") return e;
-  if (e instanceof Error) return e.message;
-  return "Ocurrió un error inesperado";
+  const texto = typeof e === "string" ? e : e instanceof Error ? e.message : "";
+  if (!texto) return "Ocurrió un error inesperado";
+  // Traducir las restricciones de la base a algo que el usuario entienda.
+  if (texto.includes("UNIQUE constraint failed")) return "Ya existe un registro con ese nombre.";
+  if (texto.includes("FOREIGN KEY constraint failed"))
+    return "El dato está relacionado con otro que no existe.";
+  if (texto.includes("CHECK constraint failed")) return "Algún valor no es válido. Revise los campos.";
+  const aborto = /Error de base de datos: (.+)$/.exec(texto);
+  return aborto && !aborto[1].includes("constraint") ? aborto[1] : texto;
+}
+
+/** Encabezado de pantalla con título, descripción y acciones a la derecha. */
+export function Encabezado({
+  titulo,
+  descripcion,
+  children,
+}: {
+  titulo: string;
+  descripcion?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="mb-6 flex items-start justify-between gap-4">
+      <div>
+        <h1 className="text-2xl font-bold">{titulo}</h1>
+        {descripcion && <p className="mt-1 text-sm text-slate-500">{descripcion}</p>}
+      </div>
+      {children && <div className="flex gap-2">{children}</div>}
+    </div>
+  );
+}
+
+export function Tabla({ columnas, children }: { columnas: string[]; children: ReactNode }) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+      <table className="w-full text-sm">
+        <thead className="bg-slate-50 text-left text-slate-500">
+          <tr>
+            {columnas.map((c) => (
+              <th key={c} className="px-4 py-2 font-medium">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Celda({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <td className={`px-4 py-2 ${className}`}>{children}</td>;
+}
+
+export function Insignia({
+  tono = "gris",
+  children,
+}: {
+  tono?: "verde" | "gris" | "azul";
+  children: ReactNode;
+}) {
+  const estilos = {
+    verde: "bg-green-100 text-green-800",
+    gris: "bg-slate-100 text-slate-600",
+    azul: "bg-blue-100 text-blue-800",
+  }[tono];
+  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${estilos}`}>{children}</span>;
+}
+
+export function Casilla({
+  etiqueta,
+  marcada,
+  onCambio,
+}: {
+  etiqueta: string;
+  marcada: boolean;
+  onCambio: (v: boolean) => void;
+}) {
+  return (
+    <label className="mb-3 flex items-center gap-2 text-sm text-slate-700">
+      <input
+        type="checkbox"
+        className="h-4 w-4 accent-[var(--color-marca)]"
+        checked={marcada}
+        onChange={(e) => onCambio(e.target.checked)}
+      />
+      {etiqueta}
+    </label>
+  );
+}
+
+/** Ventana modal. Se cierra con Escape o con el botón Cancelar del contenido. */
+export function Dialogo({
+  titulo,
+  abierto,
+  onCerrar,
+  children,
+}: {
+  titulo: string;
+  abierto: boolean;
+  onCerrar: () => void;
+  children: ReactNode;
+}) {
+  if (!abierto) return null;
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+      onKeyDown={(e) => e.key === "Escape" && onCerrar()}
+      role="dialog"
+      aria-modal="true"
+      aria-label={titulo}
+    >
+      <div className="max-h-full w-full max-w-lg overflow-auto rounded-lg bg-white p-6 shadow-xl">
+        <h2 className="mb-4 text-lg font-semibold">{titulo}</h2>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function AccionesDialogo({ children }: { children: ReactNode }) {
+  return <div className="mt-6 flex justify-end gap-2">{children}</div>;
+}
+
+/** Convierte el texto de un campo numérico en número; vacío es null. */
+export function numeroDe(texto: string): number | null {
+  if (texto.trim() === "") return null;
+  const n = Number(texto.replace(/\./g, ""));
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Errores de Zod agrupados por campo: { campo: "mensaje" }. */
+export function erroresPorCampo(
+  issues: readonly { path: readonly PropertyKey[]; message: string }[],
+): Record<string, string> {
+  const r: Record<string, string> = {};
+  for (const i of issues) {
+    const k = String(i.path[0] ?? "");
+    if (!r[k]) r[k] = i.message;
+  }
+  return r;
 }
