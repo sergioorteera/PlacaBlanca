@@ -71,8 +71,9 @@ pub fn guardar(carpeta: &Path, nombre: &str, contenido: &[u8]) -> Resultado<Path
 pub fn ruta_exportada(carpeta: &Path, ruta: &str) -> Resultado<PathBuf> {
     let negar =
         || Error::Permiso("Solo se pueden abrir archivos exportados por PlacaBlanca".into());
-    let ruta = fs::canonicalize(ruta).map_err(|_| negar())?;
-    let carpeta = fs::canonicalize(carpeta).map_err(|_| negar())?;
+    // dunce: en Windows evita las rutas \\?\C:\... que el explorador no abre.
+    let ruta = dunce::canonicalize(ruta).map_err(|_| negar())?;
+    let carpeta = dunce::canonicalize(carpeta).map_err(|_| negar())?;
     let extension_ok = ruta
         .extension()
         .and_then(|e| e.to_str())

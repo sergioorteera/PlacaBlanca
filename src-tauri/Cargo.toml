@@ -23,6 +23,7 @@ argon2 = "0.6"
 uuid = { version = "1", features = ["v7"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tauri-plugin-opener = "2"
+dunce = "1"
 
 [target.'cfg(windows)'.dependencies]
 escpos = { version = "0.20", default-features = false, features = ["std", "usbprint"] }
