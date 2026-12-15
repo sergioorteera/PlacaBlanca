@@ -1,0 +1,251 @@
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Aviso, Boton, Campo, Tarjeta, claseEntrada, mensajeError } from "../componentes/ui";
+import { ahoraIso } from "../core/fechas";
+import {
+  type ConfigImpresora,
+  NUMERO_PAGINA_POR_DEFECTO,
+  type PaginaCodigos,
+  type TipoConexion,
+  esquemaImpresora,
+} from "../core/impresion/configuracion";
+import { vistaPrevia } from "../core/impresion/documento";
+import { plantillaPrueba } from "../core/impresion/plantillas";
+import { imprimirDocumento } from "../data/impresion";
+import { enEscritorio, nativo } from "../data/nativo";
+import { guardarImpresora, obtenerParqueadero } from "../data/parqueadero";
+
+const NOMBRES_CONEXION: Record<TipoConexion, string> = {
+  ninguna: "Sin impresora",
+  usb: "USB directo (recomendado)",
+  red: "Red (Ethernet o Wi-Fi)",
+  spooler: "Cola de impresión de Windows",
+  archivo: "Guardar en archivo",
+};
+
+const AYUDA_DESTINO: Partial<Record<TipoConexion, string>> = {
+  red: "IP y puerto, por ejemplo 192.168.1.50:9100",
+  archivo: "Ruta completa del archivo, por ejemplo C:\\PlacaBlanca\\prueba.bin",
+};
+
+const CONFIG_INICIAL: ConfigImpresora = {
+  conexion: "ninguna",
+  destino: "",
+  anchoPapel: 80,
+  paginaCodigos: "PC850",
+  numeroPaginaCodigos: 2,
+};
+
+export function Impresora() {
+  const activo = enEscritorio();
+  const qc = useQueryClient();
+  const parqueadero = useQuery({ queryKey: ["parqueadero"], queryFn: obtenerParqueadero, enabled: activo });
+  const disponibles = useQuery({
+    queryKey: ["impresoras"],
+    queryFn: nativo.listarImpresoras,
+    enabled: activo,
+  });
+
+  const [config, setConfig] = useState<ConfigImpresora>(CONFIG_INICIAL);
+  useEffect(() => {
+    const p = parqueadero.data;
+    if (!p) return;
+    setConfig({
+      conexion: p.impresora_conexion,
+      destino: p.impresora_destino,
+      anchoPapel: p.ancho_papel,
+      paginaCodigos: p.pagina_codigos,
+      numeroPaginaCodigos: p.numero_pagina_codigos,
+    });
+  }, [parqueadero.data]);
+
+  const validacion = esquemaImpresora.safeParse(config);
+  const errorDestino = validacion.success
+    ? undefined
+    : validacion.error.issues.find((i) => i.path[0] === "destino")?.message;
+
+  const guardar = useMutation({
+    mutationFn: () => guardarImpresora(esquemaImpresora.parse(config)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["parqueadero"] }),
+  });
+
+  const lineasPrueba = useMemo(() => {
+    const p = parqueadero.data ?? {
+      nombre: "Mi parqueadero",
+      nit: "",
+      direccion: "",
+      telefono: "",
+      leyenda_recibo: "Documento interno, no es factura",
+    };
+    return plantillaPrueba(p, config.anchoPapel, ahoraIso());
+  }, [parqueadero.data, config.anchoPapel]);
+
+  const probar = useMutation({
+    mutationFn: async () => {
+      await guardarImpresora(esquemaImpresora.parse(config));
+      const p = await obtenerParqueadero();
+      await imprimirDocumento(p, lineasPrueba, { tipo: "prueba", id: null });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["parqueadero"] }),
+  });
+
+  const cambiar = <K extends keyof ConfigImpresora>(campo: K, valor: ConfigImpresora[K]) => {
+    guardar.reset();
+    probar.reset();
+    setConfig((c) => ({ ...c, [campo]: valor }));
+  };
+
+  return (
+    <div className="grid max-w-5xl grid-cols-[1fr_auto] gap-6">
+      <div>
+        <h1 className="mb-6 text-2xl font-bold">Impresora de recibos</h1>
+        <Tarjeta titulo="Conexión">
+          <Campo etiqueta="Tipo de conexión">
+            <select
+              className={claseEntrada}
+              value={config.conexion}
+              onChange={(e) => {
+                cambiar("conexion", e.target.value as TipoConexion);
+                cambiar("destino", "");
+              }}
+            >
+              {Object.entries(NOMBRES_CONEXION).map(([valor, nombre]) => (
+                <option key={valor} value={valor}>
+                  {nombre}
+                </option>
+              ))}
+            </select>
+          </Campo>
+
+          {config.conexion === "usb" && (
+            <Campo etiqueta="Impresora USB" error={errorDestino}>
+              <select
+                className={claseEntrada}
+                value={config.destino}
+                onChange={(e) => cambiar("destino", e.target.value)}
+              >
+                <option value="">Seleccione…</option>
+                {disponibles.data?.usb.map((u) => (
+                  <option key={u.ruta} value={u.ruta}>
+                    {u.descripcion}
+                  </option>
+                ))}
+              </select>
+              {disponibles.data?.usb.length === 0 && (
+                <span className="mt-1 block text-xs text-slate-500">
+                  No se encontraron impresoras USB. Revise el cable y que esté encendida.
+                </span>
+              )}
+            </Campo>
+          )}
+
+          {config.conexion === "spooler" && (
+            <Campo etiqueta="Impresora de Windows" error={errorDestino}>
+              <select
+                className={claseEntrada}
+                value={config.destino}
+                onChange={(e) => cambiar("destino", e.target.value)}
+              >
+                <option value="">Seleccione…</option>
+                {disponibles.data?.spooler.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          )}
+
+          {(config.conexion === "red" || config.conexion === "archivo") && (
+            <Campo etiqueta={AYUDA_DESTINO[config.conexion] ?? "Destino"} error={errorDestino}>
+              <input
+                className={claseEntrada}
+                value={config.destino}
+                onChange={(e) => cambiar("destino", e.target.value)}
+              />
+            </Campo>
+          )}
+
+          {(config.conexion === "usb" || config.conexion === "spooler") && (
+            <Boton variante="secundario" onClick={() => disponibles.refetch()} disabled={!activo}>
+              Buscar impresoras de nuevo
+            </Boton>
+          )}
+        </Tarjeta>
+
+        <Tarjeta titulo="Papel y caracteres">
+          <div className="grid grid-cols-3 gap-4">
+            <Campo etiqueta="Ancho del papel">
+              <select
+                className={claseEntrada}
+                value={config.anchoPapel}
+                onChange={(e) => cambiar("anchoPapel", Number(e.target.value) as 58 | 80)}
+              >
+                <option value={80}>80 mm (48 columnas)</option>
+                <option value={58}>58 mm (32 columnas)</option>
+              </select>
+            </Campo>
+            <Campo etiqueta="Página de códigos">
+              <select
+                className={claseEntrada}
+                value={config.paginaCodigos}
+                onChange={(e) => {
+                  const pagina = e.target.value as PaginaCodigos;
+                  cambiar("paginaCodigos", pagina);
+                  cambiar("numeroPaginaCodigos", NUMERO_PAGINA_POR_DEFECTO[pagina]);
+                }}
+              >
+                <option value="PC850">PC850 (multilingüe)</option>
+                <option value="WPC1252">Windows-1252</option>
+              </select>
+            </Campo>
+            <Campo etiqueta="Número en la impresora">
+              <input
+                type="number"
+                min={0}
+                max={255}
+                className={claseEntrada}
+                value={config.numeroPaginaCodigos}
+                onChange={(e) => cambiar("numeroPaginaCodigos", Number(e.target.value))}
+              />
+            </Campo>
+          </div>
+          <p className="text-xs text-slate-500">
+            Si las tildes o la ñ salen mal, cambie el número según el manual de la impresora.
+            Epson usa 2 para PC850 y 16 para Windows-1252; algunas genéricas usan otros.
+          </p>
+        </Tarjeta>
+
+        <div className="flex gap-3">
+          <Boton
+            variante="secundario"
+            disabled={!activo || !validacion.success || guardar.isPending}
+            onClick={() => guardar.mutate()}
+          >
+            Guardar
+          </Boton>
+          <Boton
+            disabled={!activo || !validacion.success || config.conexion === "ninguna" || probar.isPending}
+            onClick={() => probar.mutate()}
+          >
+            {probar.isPending ? "Imprimiendo…" : "Guardar e imprimir prueba"}
+          </Boton>
+        </div>
+        {guardar.isSuccess && <Aviso tipo="exito">Configuración guardada.</Aviso>}
+        {probar.isSuccess && (
+          <Aviso tipo="exito">Prueba enviada. Revise que las tildes, el código de barras y el corte salgan bien.</Aviso>
+        )}
+        {(guardar.error || probar.error) && (
+          <Aviso tipo="error">{mensajeError(guardar.error ?? probar.error)}</Aviso>
+        )}
+      </div>
+
+      <div>
+        <h2 className="mb-2 text-sm font-semibold text-slate-600">Vista previa</h2>
+        <pre className="rounded border border-slate-300 bg-white p-3 font-mono text-[11px] leading-tight shadow-sm">
+          {vistaPrevia(lineasPrueba, config.anchoPapel)}
+        </pre>
+      </div>
+    </div>
+  );
+}
