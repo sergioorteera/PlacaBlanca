@@ -10,8 +10,8 @@ import {
   SqliteIntrospector,
   SqliteQueryCompiler,
 } from "kysely";
-import type { BaseDatos } from "./esquema";
-import { nativo, type SentenciaSql } from "./nativo";
+import type { BaseDatos } from "@/data/base/esquema";
+import { nativo, type SentenciaSql } from "@/data/plataforma/nativo";
 
 export const db = new Kysely<BaseDatos>({
   dialect: {

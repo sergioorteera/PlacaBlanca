@@ -1,19 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Aviso, Boton, Campo, Tarjeta, claseEntrada, mensajeError } from "../componentes/ui";
-import { ahoraIso } from "../core/fechas";
+import { useMemo, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Aviso, Boton, Campo, Tarjeta, claseEntrada, mensajeError } from "@/ui/componentes";
+import { ahoraIso } from "@/core/fechas";
 import {
   type ConfigImpresora,
   NUMERO_PAGINA_POR_DEFECTO,
   type PaginaCodigos,
   type TipoConexion,
   esquemaImpresora,
-} from "../core/impresion/configuracion";
-import { vistaPrevia } from "../core/impresion/documento";
-import { plantillaPrueba } from "../core/impresion/plantillas";
-import { imprimirDocumento } from "../data/impresion";
-import { enEscritorio, nativo } from "../data/nativo";
-import { guardarImpresora, obtenerParqueadero } from "../data/parqueadero";
+} from "@/core/impresion/configuracion";
+import { vistaPrevia } from "@/core/impresion/documento";
+import { plantillaPrueba } from "@/core/impresion/plantillas";
+import { imprimirDocumento } from "@/data/repositorios/impresiones";
+import { enEscritorio } from "@/data/plataforma/nativo";
+import { guardarImpresora, obtenerParqueadero } from "@/data/repositorios/parqueadero";
+import { claves, useImpresorasDisponibles, useParqueadero } from "@/modulos/parqueadero/consultas";
 
 const NOMBRES_CONEXION: Record<TipoConexion, string> = {
   ninguna: "Sin impresora",
@@ -36,28 +37,26 @@ const CONFIG_INICIAL: ConfigImpresora = {
   numeroPaginaCodigos: 2,
 };
 
-export function Impresora() {
+export function PantallaImpresora() {
   const activo = enEscritorio();
   const qc = useQueryClient();
-  const parqueadero = useQuery({ queryKey: ["parqueadero"], queryFn: obtenerParqueadero, enabled: activo });
-  const disponibles = useQuery({
-    queryKey: ["impresoras"],
-    queryFn: nativo.listarImpresoras,
-    enabled: activo,
-  });
+  const parqueadero = useParqueadero();
+  const disponibles = useImpresorasDisponibles();
 
-  const [config, setConfig] = useState<ConfigImpresora>(CONFIG_INICIAL);
-  useEffect(() => {
+  // Lo guardado viene de la base; lo que el usuario cambia se superpone encima.
+  const guardada = useMemo<ConfigImpresora>(() => {
     const p = parqueadero.data;
-    if (!p) return;
-    setConfig({
+    if (!p) return CONFIG_INICIAL;
+    return {
       conexion: p.impresora_conexion,
       destino: p.impresora_destino,
       anchoPapel: p.ancho_papel,
       paginaCodigos: p.pagina_codigos,
       numeroPaginaCodigos: p.numero_pagina_codigos,
-    });
+    };
   }, [parqueadero.data]);
+  const [cambios, setCambios] = useState<Partial<ConfigImpresora>>({});
+  const config: ConfigImpresora = { ...guardada, ...cambios };
 
   const validacion = esquemaImpresora.safeParse(config);
   const errorDestino = validacion.success
@@ -66,7 +65,7 @@ export function Impresora() {
 
   const guardar = useMutation({
     mutationFn: () => guardarImpresora(esquemaImpresora.parse(config)),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["parqueadero"] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: claves.parqueadero }),
   });
 
   const lineasPrueba = useMemo(() => {
@@ -86,13 +85,13 @@ export function Impresora() {
       const p = await obtenerParqueadero();
       await imprimirDocumento(p, lineasPrueba, { tipo: "prueba", id: null });
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["parqueadero"] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: claves.parqueadero }),
   });
 
   const cambiar = <K extends keyof ConfigImpresora>(campo: K, valor: ConfigImpresora[K]) => {
     guardar.reset();
     probar.reset();
-    setConfig((c) => ({ ...c, [campo]: valor }));
+    setCambios((c) => ({ ...c, [campo]: valor }));
   };
 
   return (
@@ -211,8 +210,8 @@ export function Impresora() {
             </Campo>
           </div>
           <p className="text-xs text-slate-500">
-            Si las tildes o la ñ salen mal, cambie el número según el manual de la impresora.
-            Epson usa 2 para PC850 y 16 para Windows-1252; algunas genéricas usan otros.
+            Si las tildes o la ñ salen mal, cambie el número según el manual de la impresora. Epson usa 2 para
+            PC850 y 16 para Windows-1252; algunas genéricas usan otros.
           </p>
         </Tarjeta>
 
@@ -233,7 +232,9 @@ export function Impresora() {
         </div>
         {guardar.isSuccess && <Aviso tipo="exito">Configuración guardada.</Aviso>}
         {probar.isSuccess && (
-          <Aviso tipo="exito">Prueba enviada. Revise que las tildes, el código de barras y el corte salgan bien.</Aviso>
+          <Aviso tipo="exito">
+            Prueba enviada. Revise que las tildes, el código de barras y el corte salgan bien.
+          </Aviso>
         )}
         {(guardar.error || probar.error) && (
           <Aviso tipo="error">{mensajeError(guardar.error ?? probar.error)}</Aviso>

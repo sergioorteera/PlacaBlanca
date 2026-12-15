@@ -3,8 +3,8 @@
  * todo lo demás se arma en TypeScript.
  */
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import type { Linea } from "../core/impresion/documento";
-import type { Conexion, PaginaCodigos } from "../core/impresion/configuracion";
+import type { Linea } from "@/core/impresion/documento";
+import type { Conexion, PaginaCodigos } from "@/core/impresion/configuracion";
 
 export type ValorSql = string | number | boolean | null;
 export type Fila = Record<string, ValorSql>;
@@ -40,10 +40,8 @@ export interface TrabajoImpresion {
 export const enEscritorio = isTauri;
 
 export const nativo = {
-  consultar: (sql: string, params: readonly unknown[] = []) =>
-    invoke<Fila[]>("consultar", { sql, params }),
-  transaccion: (sentencias: SentenciaSql[]) =>
-    invoke<ResultadoSentencia[]>("transaccion", { sentencias }),
+  consultar: (sql: string, params: readonly unknown[] = []) => invoke<Fila[]>("consultar", { sql, params }),
+  transaccion: (sentencias: SentenciaSql[]) => invoke<ResultadoSentencia[]>("transaccion", { sentencias }),
   estadoBase: () => invoke<EstadoBase>("estado_base"),
   imprimir: (trabajo: TrabajoImpresion) => invoke<number>("imprimir", { trabajo }),
   listarImpresoras: () => invoke<ImpresorasDisponibles>("listar_impresoras"),

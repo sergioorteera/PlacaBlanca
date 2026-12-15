@@ -6,14 +6,16 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { compilar, db } from "../src/data/sql";
+import { compilar, db } from "@/data/base/sql";
 
 const carpeta = join(__dirname, "..", "migrations");
 
 function baseNueva() {
   const base = new DatabaseSync(":memory:");
   base.exec("PRAGMA foreign_keys = ON");
-  for (const archivo of readdirSync(carpeta).filter((f) => f.endsWith(".sql")).sort()) {
+  for (const archivo of readdirSync(carpeta)
+    .filter((f) => f.endsWith(".sql"))
+    .sort()) {
     base.exec(readFileSync(join(carpeta, archivo), "utf8"));
   }
   return base;
@@ -39,7 +41,16 @@ function estadia(id: string, placa: string, estado = "abierta") {
       `INSERT INTO estadias (id, consecutivo, placa, tipo_vehiculo_id, entrada_en, estado, salida_en, valor)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(id, `T-${id}`, placa, CARRO, T, estado, estado === "cerrada" ? T : null, estado === "cerrada" ? 0 : null);
+    .run(
+      id,
+      `T-${id}`,
+      placa,
+      CARRO,
+      T,
+      estado,
+      estado === "cerrada" ? T : null,
+      estado === "cerrada" ? 0 : null,
+    );
 }
 
 describe("esquema", () => {
@@ -58,7 +69,9 @@ describe("esquema", () => {
     estadia("e1", "ABC123");
     expect(() => estadia("e2", "ABC123")).toThrow(/UNIQUE/);
     // Cerrada no cuenta.
-    base.exec("UPDATE estadias SET estado = 'cerrada', salida_en = '2026-12-15T09:00:00-05:00', valor = 3000 WHERE id = 'e1'");
+    base.exec(
+      "UPDATE estadias SET estado = 'cerrada', salida_en = '2026-12-15T09:00:00-05:00', valor = 3000 WHERE id = 'e1'",
+    );
     expect(() => estadia("e3", "ABC123")).not.toThrow();
   });
 

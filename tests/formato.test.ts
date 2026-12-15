@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { formatearPesos } from "../src/core/dinero";
-import { aIsoConZona, formatearFechaHora } from "../src/core/fechas";
-import { nuevoId } from "../src/core/ids";
+import { formatearPesos } from "@/core/dinero";
+import { aIsoConZona, formatearFechaHora } from "@/core/fechas";
+import { nuevoId } from "@/core/ids";
 
 describe("formatearPesos", () => {
   it("usa punto de miles y sin decimales", () => {

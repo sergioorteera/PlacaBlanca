@@ -1,13 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
-import { Aviso, Tarjeta, mensajeError } from "../componentes/ui";
-import { enEscritorio, nativo } from "../data/nativo";
-import { obtenerOcupacion, obtenerParqueadero } from "../data/parqueadero";
+import { Aviso, Tarjeta, mensajeError } from "@/ui/componentes";
+import { enEscritorio } from "@/data/plataforma/nativo";
+import { useEstadoBase, useOcupacion, useParqueadero } from "@/modulos/parqueadero/consultas";
 
-export function Inicio() {
+export function PantallaInicio() {
   const activo = enEscritorio();
-  const estado = useQuery({ queryKey: ["estado-base"], queryFn: nativo.estadoBase, enabled: activo });
-  const parqueadero = useQuery({ queryKey: ["parqueadero"], queryFn: obtenerParqueadero, enabled: activo });
-  const ocupacion = useQuery({ queryKey: ["ocupacion"], queryFn: obtenerOcupacion, enabled: activo });
+  const estado = useEstadoBase();
+  const parqueadero = useParqueadero();
+  const ocupacion = useOcupacion();
 
   return (
     <div className="max-w-3xl">

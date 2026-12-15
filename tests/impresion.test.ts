@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { conexionDesdeConfig, esquemaImpresora } from "../src/core/impresion/configuracion";
-import { plantillaPrueba } from "../src/core/impresion/plantillas";
-import { columnas } from "../src/core/impresion/documento";
+import { conexionDesdeConfig, esquemaImpresora } from "@/core/impresion/configuracion";
+import { plantillaPrueba } from "@/core/impresion/plantillas";
+import { columnas } from "@/core/impresion/documento";
 
 const parqueadero = {
   nombre: "Parqueadero Centro",
@@ -36,8 +36,12 @@ describe("esquemaImpresora", () => {
     expect(r.success).toBe(false);
   });
   it("valida la dirección de red", () => {
-    expect(esquemaImpresora.safeParse({ ...base, conexion: "red", destino: "192.168.1.50:9100" }).success).toBe(true);
-    expect(esquemaImpresora.safeParse({ ...base, conexion: "red", destino: "no válida" }).success).toBe(false);
+    expect(
+      esquemaImpresora.safeParse({ ...base, conexion: "red", destino: "192.168.1.50:9100" }).success,
+    ).toBe(true);
+    expect(esquemaImpresora.safeParse({ ...base, conexion: "red", destino: "no válida" }).success).toBe(
+      false,
+    );
   });
   it("acepta sin impresora", () => {
     expect(esquemaImpresora.safeParse({ ...base, conexion: "ninguna", destino: "" }).success).toBe(true);

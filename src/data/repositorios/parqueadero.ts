@@ -1,7 +1,7 @@
-import { ahoraIso } from "../core/fechas";
-import { nuevoId } from "../core/ids";
-import type { ConfigImpresora } from "../core/impresion/configuracion";
-import { db, consultar, enTransaccion } from "./sql";
+import { ahoraIso } from "@/core/fechas";
+import { nuevoId } from "@/core/ids";
+import type { ConfigImpresora } from "@/core/impresion/configuracion";
+import { db, consultar, enTransaccion } from "@/data/base/sql";
 
 export async function obtenerParqueadero() {
   const [fila] = await consultar(db.selectFrom("parqueadero").selectAll().limit(1));

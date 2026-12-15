@@ -17,7 +17,11 @@ pub struct Trabajo {
 }
 
 pub fn imprimir(trabajo: &Trabajo) -> Resultado<usize> {
-    let bytes = escpos::codificar(&trabajo.lineas, trabajo.pagina_codigos, trabajo.numero_pagina_codigos);
+    let bytes = escpos::codificar(
+        &trabajo.lineas,
+        trabajo.pagina_codigos,
+        trabajo.numero_pagina_codigos,
+    );
     transporte::enviar(&trabajo.conexion, &bytes)?;
     Ok(bytes.len())
 }

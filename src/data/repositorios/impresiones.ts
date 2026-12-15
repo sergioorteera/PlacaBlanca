@@ -1,11 +1,11 @@
-import { ahoraIso } from "../core/fechas";
-import { nuevoId } from "../core/ids";
-import { conexionDesdeConfig } from "../core/impresion/configuracion";
-import type { Linea } from "../core/impresion/documento";
-import type { TablaImpresiones } from "./esquema";
-import { nativo } from "./nativo";
-import type { Parqueadero } from "./parqueadero";
-import { db, enTransaccion } from "./sql";
+import { ahoraIso } from "@/core/fechas";
+import { nuevoId } from "@/core/ids";
+import { conexionDesdeConfig } from "@/core/impresion/configuracion";
+import type { Linea } from "@/core/impresion/documento";
+import type { TablaImpresiones } from "@/data/base/esquema";
+import { nativo } from "@/data/plataforma/nativo";
+import type { Parqueadero } from "@/data/repositorios/parqueadero";
+import { db, enTransaccion } from "@/data/base/sql";
 
 interface Documento {
   tipo: TablaImpresiones["documento_tipo"];

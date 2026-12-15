@@ -26,7 +26,15 @@ export function Boton({
   );
 }
 
-export function Campo({ etiqueta, error, children }: { etiqueta: string; error?: string; children: ReactNode }) {
+export function Campo({
+  etiqueta,
+  error,
+  children,
+}: {
+  etiqueta: string;
+  error?: string;
+  children: ReactNode;
+}) {
   return (
     <label className="mb-3 block">
       <span className="mb-1 block text-sm font-medium text-slate-700">{etiqueta}</span>

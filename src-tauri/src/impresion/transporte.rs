@@ -48,7 +48,9 @@ fn enviar_red(host: &str, puerto: u16, bytes: &[u8]) -> Resultado<()> {
         .next()
         .ok_or_else(|| Error::Impresion(format!("No se encontró la dirección {host}:{puerto}")))?;
     let mut s = TcpStream::connect_timeout(&direccion, Duration::from_secs(5)).map_err(|e| {
-        Error::Impresion(format!("No hay conexión con la impresora en {host}:{puerto} ({e})"))
+        Error::Impresion(format!(
+            "No hay conexión con la impresora en {host}:{puerto} ({e})"
+        ))
     })?;
     s.set_write_timeout(Some(Duration::from_secs(10)))?;
     s.write_all(bytes)?;
@@ -69,7 +71,9 @@ fn enviar_usb(ruta: &str, bytes: &[u8]) -> Resultado<()> {
 
 #[cfg(not(windows))]
 fn enviar_usb(_ruta: &str, _bytes: &[u8]) -> Resultado<()> {
-    Err(Error::Impresion("La conexión USB directa solo está disponible en Windows".into()))
+    Err(Error::Impresion(
+        "La conexión USB directa solo está disponible en Windows".into(),
+    ))
 }
 
 #[cfg(windows)]
@@ -79,7 +83,9 @@ fn enviar_spooler(nombre: &str, bytes: &[u8]) -> Resultado<()> {
 
 #[cfg(not(windows))]
 fn enviar_spooler(_nombre: &str, _bytes: &[u8]) -> Resultado<()> {
-    Err(Error::Impresion("La cola de impresión de Windows solo está disponible en Windows".into()))
+    Err(Error::Impresion(
+        "La cola de impresión de Windows solo está disponible en Windows".into(),
+    ))
 }
 
 pub fn listar() -> ImpresorasDisponibles {
@@ -150,7 +156,8 @@ mod windows {
                         return Err(error("iniciar página"));
                     }
                     let mut escritos = 0u32;
-                    let ok = WritePrinter(h, bytes.as_ptr().cast(), bytes.len() as u32, &mut escritos);
+                    let ok =
+                        WritePrinter(h, bytes.as_ptr().cast(), bytes.len() as u32, &mut escritos);
                     EndPagePrinter(h);
                     if ok == 0 || escritos as usize != bytes.len() {
                         return Err(error("enviar datos"));
@@ -170,7 +177,15 @@ mod windows {
         let mut necesario = 0u32;
         let mut cantidad = 0u32;
         unsafe {
-            EnumPrintersW(flags, ptr::null(), 4, ptr::null_mut(), 0, &mut necesario, &mut cantidad);
+            EnumPrintersW(
+                flags,
+                ptr::null(),
+                4,
+                ptr::null_mut(),
+                0,
+                &mut necesario,
+                &mut cantidad,
+            );
             if necesario == 0 {
                 return Vec::new();
             }
@@ -188,7 +203,10 @@ mod windows {
             {
                 return Vec::new();
             }
-            let info = std::slice::from_raw_parts(buf.as_ptr().cast::<PRINTER_INFO_4W>(), cantidad as usize);
+            let info = std::slice::from_raw_parts(
+                buf.as_ptr().cast::<PRINTER_INFO_4W>(),
+                cantidad as usize,
+            );
             info.iter().map(|i| leer(i.pPrinterName)).collect()
         }
     }

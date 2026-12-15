@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { columnas, dosColumnas, partirTexto, vistaPrevia } from "../src/core/impresion/documento";
+import { columnas, dosColumnas, partirTexto, vistaPrevia } from "@/core/impresion/documento";
 
 describe("columnas", () => {
   it("usa 48 columnas en 80 mm y 32 en 58 mm", () => {

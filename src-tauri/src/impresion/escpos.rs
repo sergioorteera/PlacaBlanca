@@ -112,7 +112,16 @@ pub fn codificar(lineas: &[Linea], pagina: PaginaCodigos, numero_pagina: u8) -> 
                 b.extend_from_slice(&[GS, b'(', b'k', 3, 0, 49, 69, 49]);
                 // Guardar datos
                 let largo = datos.len() + 3;
-                b.extend_from_slice(&[GS, b'(', b'k', (largo & 0xFF) as u8, (largo >> 8) as u8, 49, 80, 48]);
+                b.extend_from_slice(&[
+                    GS,
+                    b'(',
+                    b'k',
+                    (largo & 0xFF) as u8,
+                    (largo >> 8) as u8,
+                    49,
+                    80,
+                    48,
+                ]);
                 b.extend_from_slice(datos);
                 // Imprimir
                 b.extend_from_slice(&[GS, b'(', b'k', 3, 0, 49, 81, 48]);
@@ -236,12 +245,18 @@ mod pruebas {
             codificar_texto("Año Señor café", PaginaCodigos::PC850),
             b"A\xA4o Se\xA4or caf\x82".to_vec()
         );
-        assert_eq!(codificar_texto("¿Ú?", PaginaCodigos::PC850), vec![0xA8, 0xE9, b'?']);
+        assert_eq!(
+            codificar_texto("¿Ú?", PaginaCodigos::PC850),
+            vec![0xA8, 0xE9, b'?']
+        );
     }
 
     #[test]
     fn tildes_y_enie_en_1252() {
-        assert_eq!(codificar_texto("ñÑé", PaginaCodigos::WPC1252), vec![0xF1, 0xD1, 0xE9]);
+        assert_eq!(
+            codificar_texto("ñÑé", PaginaCodigos::WPC1252),
+            vec![0xF1, 0xD1, 0xE9]
+        );
         assert_eq!(codificar_texto("漢", PaginaCodigos::WPC1252), vec![b'?']);
     }
 

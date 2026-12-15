@@ -11,26 +11,32 @@ Windows que funciona completa sin internet.
 ## Estructura
 
 ```
-src/            interfaz React (pantallas y componentes)
+src/app/        arranque, marco de la ventana y enrutador
+src/modulos/    un directorio por módulo de negocio (pantallas y consultas)
+src/ui/         componentes visuales reutilizables y estilos
+src/data/       repositorios, esquema tipado con Kysely y puente con la capa nativa
 src/core/       lógica pura en TypeScript: impresión, dinero, fechas (luego tarifas y caja)
-src/data/       consultas SQL tipadas con Kysely y puente con la capa nativa
 src-tauri/      capa nativa en Rust: base, impresión (luego copias y licencia)
 migrations/     archivos .sql numerados
 tests/          pruebas con Vitest
+docs/           arquitectura y decisiones
 ```
+
+Las capas y sus reglas están en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md). ESLint las hace
+cumplir: `npm run lint`.
 
 ### Cómo fluye un dato
 
 Las pantallas llaman a `core`, que decide qué hacer, y `data` arma el SQL con Kysely y se lo
 pasa a Rust. Rust expone solo estos comandos:
 
-| Comando | Qué hace |
-| --- | --- |
-| `consultar(sql, params)` | Ejecuta una consulta y devuelve las filas. |
+| Comando                   | Qué hace                                                                   |
+| ------------------------- | -------------------------------------------------------------------------- |
+| `consultar(sql, params)`  | Ejecuta una consulta y devuelve las filas.                                 |
 | `transaccion(sentencias)` | Ejecuta varias sentencias en una sola transacción: quedan todas o ninguna. |
-| `estado_base()` | Ruta del archivo, versión de SQLite y migraciones aplicadas. |
-| `imprimir(trabajo)` | Traduce una lista de líneas a ESC/POS y la envía a la impresora. |
-| `listar_impresoras()` | Impresoras USB (`usbprint`) y colas de Windows disponibles. |
+| `estado_base()`           | Ruta del archivo, versión de SQLite y migraciones aplicadas.               |
+| `imprimir(trabajo)`       | Traduce una lista de líneas a ESC/POS y la envía a la impresora.           |
+| `listar_impresoras()`     | Impresoras USB (`usbprint`) y colas de Windows disponibles.                |
 
 ### Migraciones
 
@@ -68,6 +74,8 @@ Requisitos: Node 22, Rust estable y los [requisitos de Tauri](https://v2.tauri.a
 npm install
 npm run tauri dev      # abre la app de escritorio con recarga en caliente
 npm test               # pruebas de TypeScript (incluye el esquema con SQLite)
+npm run lint           # reglas de capas y calidad
+npm run formato        # aplica el formato con Prettier
 cd src-tauri && cargo test   # pruebas de Rust
 npm run tauri build    # instalador (.exe y .msi) en src-tauri/target/release/bundle/
 ```

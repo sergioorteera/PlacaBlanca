@@ -136,7 +136,10 @@ fn migrar(c: &mut Connection) -> Resultado<()> {
         }
         let tx = c.transaction()?;
         tx.execute_batch(sql)?;
-        tx.execute("INSERT INTO schema_migraciones (nombre) VALUES (?1)", [nombre])?;
+        tx.execute(
+            "INSERT INTO schema_migraciones (nombre) VALUES (?1)",
+            [nombre],
+        )?;
         tx.commit()?;
     }
     Ok(())
@@ -204,7 +207,9 @@ mod pruebas {
             .consultar("SELECT count(*) AS n FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'schema_migraciones'", &[])
             .unwrap();
         assert_eq!(filas[0]["n"], json!(19));
-        let medios = base.consultar("SELECT nombre FROM medios_pago ORDER BY nombre", &[]).unwrap();
+        let medios = base
+            .consultar("SELECT nombre FROM medios_pago ORDER BY nombre", &[])
+            .unwrap();
         assert_eq!(medios.len(), 4);
     }
 
@@ -213,7 +218,9 @@ mod pruebas {
         let base = Base::en_memoria().unwrap();
         let mut c = base.conexion.lock().unwrap();
         migrar(&mut c).unwrap();
-        let n: i64 = c.query_row("SELECT count(*) FROM parqueadero", [], |f| f.get(0)).unwrap();
+        let n: i64 = c
+            .query_row("SELECT count(*) FROM parqueadero", [], |f| f.get(0))
+            .unwrap();
         assert_eq!(n, 1);
     }
 
@@ -239,7 +246,10 @@ mod pruebas {
         ]);
         assert!(r.is_err());
         let filas = base
-            .consultar("SELECT siguiente FROM consecutivos WHERE nombre = 'tiquete'", &[])
+            .consultar(
+                "SELECT siguiente FROM consecutivos WHERE nombre = 'tiquete'",
+                &[],
+            )
             .unwrap();
         assert_eq!(filas[0]["siguiente"], json!(1));
     }
