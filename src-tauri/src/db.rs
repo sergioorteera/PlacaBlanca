@@ -4,6 +4,7 @@
 use std::path::Path;
 use std::sync::Mutex;
 
+use rusqlite::functions::FunctionFlags;
 use rusqlite::types::{Value as SqlValor, ValueRef};
 use rusqlite::{Connection, params_from_iter};
 use serde::{Deserialize, Serialize};
@@ -29,10 +30,18 @@ pub const MIGRACIONES: &[(&str, &str)] = &[
         "0003_usuarios_y_configuracion",
         include_str!("../../migrations/0003_usuarios_y_configuracion.sql"),
     ),
+    (
+        "0004_entradas_salidas_turnos",
+        include_str!("../../migrations/0004_entradas_salidas_turnos.sql"),
+    ),
 ];
 
 pub struct Base {
     pub conexion: Mutex<Connection>,
+    /// Usuario y rol de la transacción en curso. Los disparadores de la base los leen con
+    /// `usuario_sesion()` y `rol_sesion()` para exigir que turnos, estadías y pagos queden a
+    /// nombre de quien opera y que solo el administrador anule.
+    usuario_actual: Arc<Mutex<Option<(String, Rol)>>>,
 }
 
 /// Una sentencia con sus parámetros posicionales (`?`).
@@ -79,9 +88,34 @@ impl Base {
         conexion.pragma_update(None, "synchronous", "NORMAL")?;
         conexion.pragma_update(None, "foreign_keys", "ON")?;
         conexion.busy_timeout(std::time::Duration::from_secs(5))?;
+        let usuario_actual = Arc::new(Mutex::new(None::<(String, Rol)>));
+        // Sin SQLITE_DETERMINISTIC (cambian en cada transacción) ni DIRECTONLY (las usan los disparadores).
+        let u = Arc::clone(&usuario_actual);
+        conexion.create_scalar_function(
+            "usuario_sesion",
+            0,
+            FunctionFlags::SQLITE_UTF8,
+            move |_| {
+                Ok(u.lock()
+                    .ok()
+                    .and_then(|a| a.as_ref().map(|(id, _)| id.clone())))
+            },
+        )?;
+        let r = Arc::clone(&usuario_actual);
+        conexion.create_scalar_function(
+            "rol_sesion",
+            0,
+            FunctionFlags::SQLITE_UTF8,
+            move |_| {
+                Ok(r.lock()
+                    .ok()
+                    .and_then(|a| a.as_ref().map(|(_, rol)| rol.como_texto())))
+            },
+        )?;
         migrar(&mut conexion)?;
         Ok(Self {
             conexion: Mutex::new(conexion),
+            usuario_actual,
         })
     }
 
@@ -107,36 +141,55 @@ impl Base {
         rol: Rol,
         usuario_id: &str,
     ) -> Resultado<Vec<ResultadoSentencia>> {
-        self.con(|c| {
-            c.execute_batch("BEGIN IMMEDIATE")?;
-            let resultado = (|| {
-                let ultima_auditoria: i64 =
-                    c.query_row("SELECT coalesce(max(rowid), 0) FROM auditoria", [], |f| {
-                        f.get(0)
-                    })?;
-                let resultados = con_autorizador(c, Modo::Escritura(rol), |c| {
-                    sentencias
-                        .iter()
-                        .map(|s| ejecutar(c, &s.sql, &s.params))
-                        .collect::<Resultado<Vec<_>>>()
-                })?;
-                c.execute(
-                    "UPDATE auditoria SET usuario_id = ?1 WHERE rowid > ?2",
-                    rusqlite::params![usuario_id, ultima_auditoria],
-                )?;
-                Ok(resultados)
-            })();
-            match resultado {
-                Ok(r) => {
-                    c.execute_batch("COMMIT")?;
-                    Ok(r)
-                }
-                Err(e) => {
-                    let _ = c.execute_batch("ROLLBACK");
-                    Err(e)
-                }
+        let fijar = |u: Option<(String, Rol)>| {
+            if let Ok(mut actual) = self.usuario_actual.lock() {
+                *actual = u;
             }
+        };
+        // Se fija y se limpia con la conexión tomada: dos transacciones que lleguen a la vez
+        // (los comandos son asíncronos) nunca ven el usuario de la otra.
+        self.con(|c| {
+            fijar(Some((usuario_id.to_owned(), rol)));
+            let resultado = Self::transaccion_en(c, sentencias, rol, usuario_id);
+            fijar(None);
+            resultado
         })
+    }
+
+    fn transaccion_en(
+        c: &mut Connection,
+        sentencias: &[Sentencia],
+        rol: Rol,
+        usuario_id: &str,
+    ) -> Resultado<Vec<ResultadoSentencia>> {
+        c.execute_batch("BEGIN IMMEDIATE")?;
+        let resultado = (|| {
+            let ultima_auditoria: i64 =
+                c.query_row("SELECT coalesce(max(rowid), 0) FROM auditoria", [], |f| {
+                    f.get(0)
+                })?;
+            let resultados = con_autorizador(c, Modo::Escritura(rol), |c| {
+                sentencias
+                    .iter()
+                    .map(|s| ejecutar(c, &s.sql, &s.params))
+                    .collect::<Resultado<Vec<_>>>()
+            })?;
+            c.execute(
+                "UPDATE auditoria SET usuario_id = ?1 WHERE rowid > ?2",
+                rusqlite::params![usuario_id, ultima_auditoria],
+            )?;
+            Ok(resultados)
+        })();
+        match resultado {
+            Ok(r) => {
+                c.execute_batch("COMMIT")?;
+                Ok(r)
+            }
+            Err(e) => {
+                let _ = c.execute_batch("ROLLBACK");
+                Err(e)
+            }
+        }
     }
 
     pub fn estado(&self, ruta: &Path) -> Resultado<EstadoBase> {
@@ -517,5 +570,289 @@ mod pruebas {
         assert_eq!(r[0].cambios, 1);
         assert_eq!(r[0].filas[0]["prefijo"], json!("R"));
         assert_eq!(r[0].filas[0]["numero"], json!(1));
+    }
+}
+
+/// Reglas de turnos, estadías y pagos que la base exige con disparadores (migración 0004).
+#[cfg(test)]
+mod pruebas_operacion {
+    use super::*;
+
+    const CARRO: &str = "01a276ff-b801-71ec-8182-86d958b40bbb";
+    const EFECTIVO: &str = "01a276ff-b804-7167-ab08-1343b71759ab";
+
+    fn base() -> Base {
+        let b = Base::en_memoria().unwrap();
+        b.con(|c| {
+            c.execute_batch(
+                "INSERT INTO usuarios (id, nombre, usuario, hash_clave, rol, creado_en) VALUES
+                   ('admin', 'A', 'admin', 'x', 'admin', 'x'),
+                   ('cajero', 'C', 'cajero', 'x', 'cajero', 'x'),
+                   ('otro', 'O', 'otro', 'x', 'cajero', 'x');",
+            )?;
+            Ok(())
+        })
+        .unwrap();
+        b
+    }
+
+    fn correr(b: &Base, rol: Rol, usuario: &str, sql: &str) -> Resultado<Vec<ResultadoSentencia>> {
+        b.transaccion(
+            &[Sentencia {
+                sql: sql.into(),
+                params: vec![],
+            }],
+            rol,
+            usuario,
+        )
+    }
+
+    fn error(r: Resultado<Vec<ResultadoSentencia>>) -> String {
+        r.expect_err("debía fallar").to_string()
+    }
+
+    fn abrir_turno(b: &Base, id: &str, usuario: &str) {
+        correr(
+            b,
+            Rol::Cajero,
+            usuario,
+            &format!(
+                "INSERT INTO turnos (id, usuario_id, abierto_en) VALUES ('{id}', '{usuario}', '2026-12-15T08:00:00-05:00')"
+            ),
+        )
+        .unwrap();
+    }
+
+    fn entrada(id: &str, turno: &str, usuario: &str) -> String {
+        format!(
+            "INSERT INTO estadias (id, consecutivo, placa, tipo_vehiculo_id, entrada_en, turno_entrada_id, usuario_entrada_id)
+             VALUES ('{id}', 'T{id}', 'ABC{id}', '{CARRO}', '2026-12-15T09:00:00-05:00', '{turno}', '{usuario}')"
+        )
+    }
+
+    fn salida(id: &str, turno: &str, usuario: &str, valor: i64) -> String {
+        format!(
+            "UPDATE estadias SET estado = 'cerrada', salida_en = '2026-12-15T10:00:00-05:00', minutos = 60,
+               valor = {valor}, turno_salida_id = '{turno}', usuario_salida_id = '{usuario}' WHERE id = '{id}'"
+        )
+    }
+
+    fn pago(id: &str, estadia: &str, turno: &str, usuario: &str, valor: i64) -> String {
+        format!(
+            "INSERT INTO pagos (id, consecutivo_recibo, fecha, concepto, valor, turno_id, usuario_id, medio_pago_id, estadia_id)
+             VALUES ('{id}', 'R{id}', '2026-12-15T10:00:00-05:00', 'estadia', {valor}, '{turno}', '{usuario}', '{EFECTIVO}', '{estadia}')"
+        )
+    }
+
+    #[test]
+    fn el_turno_queda_a_nombre_de_quien_lo_abre() {
+        let b = base();
+        let e = error(correr(
+            &b,
+            Rol::Cajero,
+            "cajero",
+            "INSERT INTO turnos (id, usuario_id, abierto_en) VALUES ('t', 'otro', 'x')",
+        ));
+        assert!(e.contains("a nombre de quien lo abre"), "{e}");
+        abrir_turno(&b, "t1", "cajero");
+        // Otro cajero no lo puede cerrar ni nadie cambiar la base inicial.
+        let e = error(correr(
+            &b,
+            Rol::Cajero,
+            "otro",
+            "UPDATE turnos SET estado = 'cerrado', cerrado_en = 'x', efectivo_esperado = 0, efectivo_contado = 0 WHERE id = 't1'",
+        ));
+        assert!(e.contains("Solo quien abrió"), "{e}");
+        let e = error(correr(
+            &b,
+            Rol::Cajero,
+            "cajero",
+            "UPDATE turnos SET base_inicial = 1 WHERE id = 't1'",
+        ));
+        assert!(e.contains("no se pueden cambiar"), "{e}");
+        // El esperado y la diferencia los verifica la base.
+        abrir_turno(&b, "t2", "otro");
+        let e = error(correr(
+            &b,
+            Rol::Cajero,
+            "otro",
+            "UPDATE turnos SET estado = 'cerrado', cerrado_en = 'x', efectivo_esperado = 5, efectivo_contado = 5, diferencia = 0 WHERE id = 't2'",
+        ));
+        assert!(e.contains("efectivo esperado no coincide"), "{e}");
+        let e = error(correr(
+            &b,
+            Rol::Cajero,
+            "otro",
+            "UPDATE turnos SET estado = 'cerrado', cerrado_en = 'x', efectivo_esperado = 0, efectivo_contado = 5, diferencia = 0 WHERE id = 't2'",
+        ));
+        assert!(e.contains("efectivo esperado no coincide"), "{e}");
+        // El administrador cierra el turno que un cajero dejó abierto.
+        correr(
+            &b,
+            Rol::Admin,
+            "admin",
+            "UPDATE turnos SET estado = 'cerrado', cerrado_en = 'x', efectivo_esperado = 0, efectivo_contado = 5, diferencia = 5 WHERE id = 't2'",
+        )
+        .unwrap();
+        let e = error(correr(
+            &b,
+            Rol::Cajero,
+            "cajero",
+            "UPDATE turnos SET base_inicial = 1 WHERE id = 't1'",
+        ));
+        assert!(e.contains("no se pueden cambiar"), "{e}");
+        correr(
+            &b,
+            Rol::Cajero,
+            "cajero",
+            "UPDATE turnos SET estado = 'cerrado', cerrado_en = 'x', efectivo_esperado = 0, efectivo_contado = 0, diferencia = 0 WHERE id = 't1'",
+        )
+        .unwrap();
+        let e = error(correr(
+            &b,
+            Rol::Cajero,
+            "cajero",
+            "UPDATE turnos SET efectivo_contado = 5 WHERE id = 't1'",
+        ));
+        assert!(e.contains("ya está cerrado"), "{e}");
+    }
+
+    #[test]
+    fn sin_turno_abierto_propio_no_hay_entradas() {
+        let b = base();
+        let e = error(correr(
+            &b,
+            Rol::Cajero,
+            "cajero",
+            &entrada("1", "nada", "cajero"),
+        ));
+        assert!(e.contains("Abra un turno"), "{e}");
+        abrir_turno(&b, "t-otro", "otro");
+        let e = error(correr(
+            &b,
+            Rol::Cajero,
+            "cajero",
+            &entrada("1", "t-otro", "cajero"),
+        ));
+        assert!(e.contains("Abra un turno"), "{e}");
+        abrir_turno(&b, "t1", "cajero");
+        let e = error(correr(
+            &b,
+            Rol::Cajero,
+            "cajero",
+            &entrada("1", "t1", "otro"),
+        ));
+        assert!(e.contains("a nombre de quien la registra"), "{e}");
+        correr(&b, Rol::Cajero, "cajero", &entrada("1", "t1", "cajero")).unwrap();
+    }
+
+    #[test]
+    fn salida_y_pago_una_sola_vez() {
+        let b = base();
+        abrir_turno(&b, "t1", "cajero");
+        correr(&b, Rol::Cajero, "cajero", &entrada("1", "t1", "cajero")).unwrap();
+        let e = error(correr(
+            &b,
+            Rol::Cajero,
+            "cajero",
+            "UPDATE estadias SET entrada_en = '2026-12-15T09:59:00-05:00' WHERE id = '1'",
+        ));
+        assert!(e.contains("hora de entrada no se pueden cambiar"), "{e}");
+
+        // El pago debe coincidir con el valor cobrado.
+        let r = b.transaccion(
+            &[
+                Sentencia {
+                    sql: salida("1", "t1", "cajero", 3000),
+                    params: vec![],
+                },
+                Sentencia {
+                    sql: pago("p1", "1", "t1", "cajero", 2000),
+                    params: vec![],
+                },
+            ],
+            Rol::Cajero,
+            "cajero",
+        );
+        assert!(error(r).contains("no corresponde al cobro"));
+
+        b.transaccion(
+            &[
+                Sentencia {
+                    sql: salida("1", "t1", "cajero", 3000),
+                    params: vec![],
+                },
+                Sentencia {
+                    sql: pago("p1", "1", "t1", "cajero", 3000),
+                    params: vec![],
+                },
+            ],
+            Rol::Cajero,
+            "cajero",
+        )
+        .unwrap();
+
+        let e = error(correr(
+            &b,
+            Rol::Cajero,
+            "cajero",
+            &salida("1", "t1", "cajero", 0),
+        ));
+        assert!(e.contains("ya tiene salida"), "{e}");
+        let e = error(correr(
+            &b,
+            Rol::Cajero,
+            "cajero",
+            &pago("p2", "1", "t1", "cajero", 3000),
+        ));
+        assert!(e.contains("ya tiene un pago"), "{e}");
+        let e = error(correr(
+            &b,
+            Rol::Cajero,
+            "cajero",
+            "UPDATE pagos SET valor = 0 WHERE id = 'p1'",
+        ));
+        assert!(e.contains("Solo el administrador"), "{e}");
+        let e = error(correr(
+            &b,
+            Rol::Admin,
+            "admin",
+            "UPDATE pagos SET valor = 0 WHERE id = 'p1'",
+        ));
+        assert!(e.contains("solo puede anularse"), "{e}");
+        let e = error(correr(
+            &b,
+            Rol::Cajero,
+            "cajero",
+            "UPDATE estadias SET estado = 'anulada' WHERE id = '1'",
+        ));
+        assert!(e.contains("Solo el administrador"), "{e}");
+        correr(
+            &b,
+            Rol::Admin,
+            "admin",
+            "UPDATE pagos SET estado = 'anulado' WHERE id = 'p1'",
+        )
+        .unwrap();
+        correr(
+            &b,
+            Rol::Admin,
+            "admin",
+            "UPDATE estadias SET estado = 'anulada' WHERE id = '1'",
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn el_usuario_de_la_sesion_se_limpia_al_terminar() {
+        let b = base();
+        abrir_turno(&b, "t1", "cajero");
+        // Fuera de una transacción de la app no se exige (migraciones, pruebas, mantenimiento).
+        b.con(|c| {
+            let u: Option<String> = c.query_row("SELECT usuario_sesion()", [], |f| f.get(0))?;
+            assert_eq!(u, None);
+            Ok(())
+        })
+        .unwrap();
     }
 }

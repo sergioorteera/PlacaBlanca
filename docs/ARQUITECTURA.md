@@ -105,6 +105,11 @@ cajas por equipo, así que no hace falta un pool; WAL permite leer mientras se e
      administrador, `usuarios` solo cambia por sus comandos, la auditoría solo crece y queda a
      nombre de quien tiene la sesión, no se permite `DELETE` (nada se borra) ni PRAGMA, DDL o
      ATTACH, y `consultar` es solo de lectura. El hash de las claves siempre sale en NULL.
+  4. **Base de datos**: disparadores (migración 0004) que la base hace cumplir sin importar de
+     dónde venga el SQL. Rust registra las funciones `usuario_sesion()` y `rol_sesion()` con
+     quien hace cada transacción; con ellas la base exige que turnos, entradas, salidas y pagos
+     queden a nombre de ese usuario y dentro de su turno abierto, que una estadía cobrada o un
+     pago no se modifiquen (solo se anulan) y que solo el administrador anule.
 - Toda acción sensible (inicio de sesión, fallido o no, usuarios, tarifas, configuración) queda en `auditoria`.
 - La sesión se cierra sola tras los minutos sin uso configurados en el parqueadero.
 
@@ -113,8 +118,19 @@ cajas por equipo, así que no hace falta un pool; WAL permite leer mientras se e
 - Migraciones numeradas en `migrations/`, embebidas en el ejecutable, aplicadas al abrir y
   registradas en `schema_migraciones`. Una migración publicada no se edita nunca.
 - Nada se borra: lo anulado cambia de estado y queda en `anulaciones` y `auditoria`.
+- Los consecutivos (tiquetes T, recibos R, cierres C) se toman con `INSERT ... SELECT` desde
+  `consecutivos` y se avanzan en la misma transacción `BEGIN IMMEDIATE`: nunca se repiten ni se saltan.
 - El cálculo de reportes sale de `pagos` y `gastos` mediante vistas, para que nunca haya dos
   versiones de la misma cifra.
+
+## Cobro
+
+`core/operacion/cobro.ts` es una función pura: `calcularCobro({ entrada, salida, tarifa, mensualidadVigente })`.
+Aplica en orden mensualidad, gracia, modalidad (minuto, hora y fracción o plena), franja
+nocturna (como máximo el valor nocturno por noche, solo si favorece al cliente), tope por cada
+bloque de 24 horas, cobro mínimo y redondeo hacia arriba. Devuelve el total y un detalle por
+líneas que se guarda en `estadias.detalle_cobro` y se imprime en el recibo. La tarifa que se
+aplica es la vigente cuando el vehículo entró.
 
 ## Escalabilidad
 

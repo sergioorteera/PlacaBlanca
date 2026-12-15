@@ -11,6 +11,7 @@ import { ahoraIso, formatearFechaHora } from "@/core/fechas";
 import { type Tarifa, listarTarifas, publicarTarifa } from "@/data/repositorios/tarifas";
 import type { TipoVehiculo } from "@/data/repositorios/catalogos";
 import { useSesion } from "@/modulos/acceso/sesion";
+import { useTiposVehiculo } from "@/modulos/parqueadero/consultas";
 import {
   AccionesDialogo,
   Aviso,
@@ -26,7 +27,6 @@ import {
   mensajeError,
   numeroDe,
 } from "@/ui/componentes";
-import { useTiposVehiculo } from "./PantallaCatalogos";
 
 const claveTarifas = ["tarifas"] as const;
 
