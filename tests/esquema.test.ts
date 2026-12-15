@@ -7,6 +7,8 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { compilar, db } from "@/data/base/sql";
+import { filaTarifa, sentenciasNuevaTarifa } from "@/data/repositorios/tarifas";
+import type { TarifaForm } from "@/core/configuracion/esquemas";
 
 const carpeta = join(__dirname, "..", "migrations");
 
@@ -167,4 +169,55 @@ describe("consultas de Kysely contra el esquema real", () => {
       { impresora_conexion: "red", ancho_papel: 58 },
     ]);
   });
+});
+
+describe("tarifas con vigencia", () => {
+  const correr = (c: Parameters<typeof compilar>[0]) => {
+    const { sql, params } = compilar(c);
+    return base.prepare(sql).all(...(params as (string | number | null)[]));
+  };
+  const tarifa = (desde: string, valor: number): TarifaForm => ({
+    tipo_vehiculo_id: CARRO,
+    modalidad: "hora_fraccion",
+    valor_minuto: 0,
+    valor_hora: valor,
+    minutos_fraccion: 15,
+    valor_fraccion: 800,
+    horas_plena: 24,
+    valor_plena: 0,
+    minutos_gracia: 0,
+    cobro_minimo: 0,
+    tope_dia: null,
+    nocturna: false,
+    valor_nocturno: null,
+    hora_inicio_nocturno: null,
+    hora_fin_nocturno: null,
+    redondeo: 50,
+    vigente_desde: desde,
+  });
+
+  it("publicar una tarifa cierra la anterior y deja una sola vigente", () => {
+    for (const s of sentenciasNuevaTarifa(tarifa("2026-12-01T00:00:00-05:00", 3000), "t1")) correr(s);
+    for (const s of sentenciasNuevaTarifa(tarifa("2026-12-15T00:00:00-05:00", 3500), "t2")) correr(s);
+    const filas = base.prepare("SELECT id, vigente_hasta FROM tarifas ORDER BY vigente_desde").all();
+    expect(filas).toEqual([
+      { id: "t1", vigente_hasta: "2026-12-15T00:00:00-05:00" },
+      { id: "t2", vigente_hasta: null },
+    ]);
+  });
+
+  it("la base impide dos tarifas vigentes para el mismo tipo", () => {
+    correr(db.insertInto("tarifas").values(sentenciaFila("a")));
+    expect(() => correr(db.insertInto("tarifas").values(sentenciaFila("b")))).toThrow(/UNIQUE/);
+  });
+
+  it("la franja nocturna va completa o no va", () => {
+    expect(() =>
+      correr(db.insertInto("tarifas").values({ ...sentenciaFila("n"), valor_nocturno: 5000 })),
+    ).toThrow(/franja nocturna/);
+  });
+
+  function sentenciaFila(id: string) {
+    return filaTarifa(tarifa(T, 3000), id);
+  }
 });

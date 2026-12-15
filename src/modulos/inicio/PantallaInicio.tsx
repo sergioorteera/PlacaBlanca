@@ -50,7 +50,7 @@ export function PantallaInicio() {
           </tbody>
         </table>
         <p className="mt-3 text-xs text-slate-500">
-          Los cupos se configuran en el módulo de configuración. Las entradas y salidas llegan en el módulo 3.
+          Los cupos se configuran en Configuración, Vehículos y cupos.
         </p>
       </Tarjeta>
     </div>

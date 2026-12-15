@@ -92,6 +92,22 @@ nuevo solo se agrega cuando algo no se puede hacer desde TypeScript.
 **Concurrencia:** una sola conexión protegida por un `Mutex`. Un parqueadero tiene una o dos
 cajas por equipo, así que no hace falta un pool; WAL permite leer mientras se escribe.
 
+## Sesión y permisos
+
+- La sesión vive en Rust (`src-tauri/src/sesion.rs`). Las claves se protegen con Argon2 y el
+  hash nunca sale de la capa nativa: `consultar` quita la columna `hash_clave` de cualquier resultado.
+- Los permisos se revisan en tres lugares:
+  1. **Interfaz**: el menú y las rutas solo muestran lo que el rol puede usar (`permiso` en cada pantalla).
+  2. **Repositorios**: cada operación llama a `exigir(sesion, accion)` de `core/permisos.ts`.
+  3. **Rust**: `consultar` y `transaccion` exigen sesión, y cada sentencia pasa por el
+     autorizador de SQLite (`src-tauri/src/permisos.rs`), que ve la tabla y la columna reales
+     aunque el SQL use alias, vistas o `main.tabla`. Las tablas de configuración son solo del
+     administrador, `usuarios` solo cambia por sus comandos, la auditoría solo crece y queda a
+     nombre de quien tiene la sesión, no se permite `DELETE` (nada se borra) ni PRAGMA, DDL o
+     ATTACH, y `consultar` es solo de lectura. El hash de las claves siempre sale en NULL.
+- Toda acción sensible (inicio de sesión, fallido o no, usuarios, tarifas, configuración) queda en `auditoria`.
+- La sesión se cierra sola tras los minutos sin uso configurados en el parqueadero.
+
 ## Base de datos
 
 - Migraciones numeradas en `migrations/`, embebidas en el ejecutable, aplicadas al abrir y
