@@ -13,7 +13,8 @@
     "tauri": "tauri",
     "lint": "eslint .",
     "formato": "prettier --write .",
-    "formato:revisar": "prettier --check ."
+    "formato:revisar": "prettier --check .",
+    "impresora-simulada": "node scripts/impresora-simulada.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",

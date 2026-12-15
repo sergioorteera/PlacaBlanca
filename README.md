@@ -65,6 +65,14 @@ La página de códigos (PC850 o Windows-1252) y su número son configurables por
 numera distinto. La pantalla **Impresora** imprime una hoja de prueba para verificar en sitio
 tildes, eñes, ancho, código de barras, QR y corte.
 
+### Probar sin impresora
+
+`npm run impresora-simulada` levanta una impresora térmica falsa en `127.0.0.1:9100`. Interpreta
+los comandos ESC/POS y muestra en la consola cómo saldría el papel (tildes, ancho, código de
+barras, QR y corte), y guarda cada impresión en `impresiones-simuladas/`. En la app: **Impresora →
+Red (Ethernet o Wi-Fi) → `127.0.0.1:9100` → Guardar e imprimir prueba**. Avisa si un renglón
+supera el ancho del papel.
+
 ## Desarrollo
 
 Requisitos: Node 22, Rust estable y los [requisitos de Tauri](https://v2.tauri.app/start/prerequisites/)
