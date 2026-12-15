@@ -56,7 +56,9 @@ export interface DatosCobro {
 
 export class SinTarifa extends Error {
   constructor() {
-    super("El tipo de vehículo no tiene tarifa vigente. Configúrela antes de cobrar.");
+    super(
+      "Este tipo de vehículo no tiene tarifa. El administrador debe crearla en Configuración, Tarifas; después podrá dar la salida.",
+    );
     this.name = "SinTarifa";
   }
 }
