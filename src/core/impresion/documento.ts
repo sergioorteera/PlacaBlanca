@@ -63,6 +63,20 @@ export function partirTexto(texto: string, cols: number): string[] {
   return renglones;
 }
 
+type EstiloTexto = Omit<Extract<Linea, { tipo: "texto" }>, "tipo" | "texto">;
+
+/**
+ * Texto que puede no caber en un renglón: lo parte por palabras según el ancho y el tamaño,
+ * para que la impresora no lo corte en mitad de una palabra.
+ */
+export function parrafo(texto: string, ancho: AnchoPapel, estilo: EstiloTexto = {}): Linea[] {
+  return partirTexto(texto, columnas(ancho, estilo.tamano ?? 1)).map((r) => ({
+    tipo: "texto",
+    texto: r,
+    ...estilo,
+  }));
+}
+
 /** Vista previa en texto plano, para mostrar en pantalla lo que saldrá en el papel. */
 export function vistaPrevia(lineas: Linea[], ancho: AnchoPapel): string {
   const cols = columnas(ancho);

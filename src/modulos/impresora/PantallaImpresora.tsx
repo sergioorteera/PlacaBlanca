@@ -82,8 +82,10 @@ export function PantallaImpresora() {
   const probar = useMutation({
     mutationFn: async () => {
       await guardarImpresora(esquemaImpresora.parse(config));
+      // Se arma al imprimir, con la hora y los datos actuales (la vista previa puede ser de antes).
       const p = await obtenerParqueadero();
-      await imprimirDocumento(p, lineasPrueba, { tipo: "prueba", id: null });
+      const lineas = plantillaPrueba(p, p.ancho_papel, ahoraIso());
+      await imprimirDocumento(p, lineas, { tipo: "prueba", id: null });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: claves.parqueadero }),
   });

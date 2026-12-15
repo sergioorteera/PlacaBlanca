@@ -4,9 +4,9 @@ import { plantillaPrueba } from "@/core/impresion/plantillas";
 import { columnas } from "@/core/impresion/documento";
 
 const parqueadero = {
-  nombre: "Parqueadero Centro",
+  nombre: "Parqueadero Centro Histórico",
   nit: "900123456-7",
-  direccion: "Calle 5 # 6-20, Popayán",
+  direccion: "Calle 5 # 6-20, Barrio Centro, Popayán, Cauca",
   telefono: "3001234567",
   leyenda_recibo: "Documento interno, no es factura",
 };
@@ -43,6 +43,12 @@ describe("esquemaImpresora", () => {
       false,
     );
   });
+  it("rechaza puertos fuera de rango", () => {
+    for (const destino of ["192.168.1.50:91000", "192.168.1.50:0"]) {
+      const r = esquemaImpresora.safeParse({ ...base, conexion: "red", destino });
+      expect(r.success, destino).toBe(false);
+    }
+  });
   it("acepta sin impresora", () => {
     expect(esquemaImpresora.safeParse({ ...base, conexion: "ninguna", destino: "" }).success).toBe(true);
   });
@@ -50,11 +56,11 @@ describe("esquemaImpresora", () => {
 
 describe("plantillaPrueba", () => {
   for (const ancho of [58, 80] as const) {
-    it(`ningún renglón de texto normal pasa de ${columnas(ancho)} columnas en ${ancho} mm`, () => {
+    it(`ningún renglón pasa del ancho en ${ancho} mm, ni con letra doble`, () => {
       const lineas = plantillaPrueba(parqueadero, ancho, "2026-12-15T14:30:00-05:00");
       for (const l of lineas) {
-        if (l.tipo === "texto" && (l.tamano ?? 1) === 1 && !l.texto.includes(" ")) {
-          expect(l.texto.length).toBeLessThanOrEqual(columnas(ancho));
+        if (l.tipo === "texto") {
+          expect(l.texto.length, l.texto).toBeLessThanOrEqual(columnas(ancho, l.tamano ?? 1));
         }
       }
     });

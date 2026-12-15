@@ -89,7 +89,7 @@ pub fn codificar(lineas: &[Linea], pagina: PaginaCodigos, numero_pagina: u8) -> 
             }
             Linea::Barras { datos, alineacion } => {
                 alinear(&mut b, *alineacion);
-                let datos: Vec<u8> = datos.bytes().filter(|c| (0x20..0x7F).contains(c)).collect();
+                let datos = datos_code128(datos);
                 b.extend_from_slice(&[GS, b'h', 80]); // alto en puntos
                 b.extend_from_slice(&[GS, b'w', 2]); // ancho del módulo
                 b.extend_from_slice(&[GS, b'H', 2]); // texto legible debajo
@@ -133,6 +133,26 @@ pub fn codificar(lineas: &[Linea], pagina: PaginaCodigos, numero_pagina: u8) -> 
     }
     alinear(&mut b, Alineacion::Izquierda);
     b
+}
+
+/// Máximo de bytes de datos en un CODE128 (el largo va en un byte e incluye "{B").
+pub const MAXIMO_CODE128: usize = 253;
+
+/// Deja solo caracteres imprimibles del juego B, duplica '{' (que en CODE128 es el escape
+/// de cambio de juego) y recorta para que el largo quepa en un byte.
+fn datos_code128(datos: &str) -> Vec<u8> {
+    let mut salida = Vec::with_capacity(datos.len());
+    for c in datos.bytes().filter(|c| (0x20..0x7F).contains(c)) {
+        let necesario = if c == b'{' { 2 } else { 1 };
+        if salida.len() + necesario > MAXIMO_CODE128 {
+            break;
+        }
+        salida.push(c);
+        if c == b'{' {
+            salida.push(b'{');
+        }
+    }
+    salida
 }
 
 fn alinear(b: &mut Vec<u8>, a: Alineacion) {
@@ -300,6 +320,22 @@ mod pruebas {
         );
         let esperado: Vec<u8> = [&[GS, b'k', 73, 9, b'{', b'B'][..], b"T000123"].concat();
         assert!(b.windows(esperado.len()).any(|w| w == esperado.as_slice()));
+    }
+
+    #[test]
+    fn code128_escapa_llave_y_limita_largo() {
+        assert_eq!(datos_code128("A{B"), b"A{{B".to_vec());
+        let largo = datos_code128(&"X".repeat(400));
+        assert_eq!(largo.len(), MAXIMO_CODE128);
+        let b = codificar(
+            &[Linea::Barras {
+                datos: "X".repeat(400),
+                alineacion: Alineacion::Centro,
+            }],
+            PaginaCodigos::PC850,
+            2,
+        );
+        assert!(b.windows(4).any(|w| w == [GS, b'k', 73, 255]));
     }
 
     #[test]

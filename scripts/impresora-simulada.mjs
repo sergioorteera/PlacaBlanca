@@ -147,10 +147,16 @@ function interpretar(b) {
 mkdirSync(CARPETA, { recursive: true });
 let contador = 0;
 
-createServer((socket) => {
+const servidor = createServer((socket) => {
   const partes = [];
   socket.on("data", (d) => partes.push(d));
+  // Si la app se cierra a mitad de una impresión, se descarta ese trabajo y se sigue escuchando.
+  socket.on("error", (e) => {
+    partes.length = 0;
+    console.log(`⚠ Conexión interrumpida (${e.code ?? e.message}); se descartó la impresión.`);
+  });
   socket.on("end", () => {
+    if (partes.length === 0) return;
     const bytes = [...Buffer.concat(partes)];
     const { papel, avisos, pagina } = interpretar(bytes);
     const nombre = `${new Date().toISOString().replace(/[:.]/g, "-")}-${++contador}`;
@@ -165,7 +171,16 @@ createServer((socket) => {
     );
     for (const a of avisos) console.log(`⚠ ${a}`);
   });
-}).listen(PUERTO, "127.0.0.1", () => {
+});
+servidor.on("error", (e) => {
+  console.error(
+    e.code === "EADDRINUSE"
+      ? `El puerto ${PUERTO} ya está en uso. Cierre la otra impresora simulada o use --puerto 9101.`
+      : `No se pudo iniciar la impresora simulada: ${e.message}`,
+  );
+  process.exit(1);
+});
+servidor.listen(PUERTO, "127.0.0.1", () => {
   console.log(`Impresora simulada escuchando en 127.0.0.1:${PUERTO} (${ANCHO} columnas).`);
   console.log("En PlacaBlanca: Impresora > Red (Ethernet o Wi-Fi) > 127.0.0.1:" + PUERTO);
 });

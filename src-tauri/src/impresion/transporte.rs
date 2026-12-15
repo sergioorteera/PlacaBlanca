@@ -43,14 +43,23 @@ pub fn enviar(conexion: &Conexion, bytes: &[u8]) -> Resultado<()> {
 }
 
 fn enviar_red(host: &str, puerto: u16, bytes: &[u8]) -> Resultado<()> {
-    let direccion = (host, puerto)
-        .to_socket_addrs()?
-        .next()
-        .ok_or_else(|| Error::Impresion(format!("No se encontró la dirección {host}:{puerto}")))?;
-    let mut s = TcpStream::connect_timeout(&direccion, Duration::from_secs(5)).map_err(|e| {
-        Error::Impresion(format!(
+    // Un nombre como "localhost" puede resolver a IPv6 e IPv4: se prueba cada dirección.
+    let mut ultimo_error = None;
+    let mut conexion = None;
+    for direccion in (host, puerto).to_socket_addrs()? {
+        match TcpStream::connect_timeout(&direccion, Duration::from_secs(5)) {
+            Ok(s) => {
+                conexion = Some(s);
+                break;
+            }
+            Err(e) => ultimo_error = Some(e),
+        }
+    }
+    let mut s = conexion.ok_or_else(|| match ultimo_error {
+        Some(e) => Error::Impresion(format!(
             "No hay conexión con la impresora en {host}:{puerto} ({e})"
-        ))
+        )),
+        None => Error::Impresion(format!("No se encontró la dirección {host}:{puerto}")),
     })?;
     s.set_write_timeout(Some(Duration::from_secs(10)))?;
     s.write_all(bytes)?;
@@ -255,6 +264,28 @@ mod pruebas {
         )
         .unwrap();
         assert_eq!(hilo.join().unwrap(), b"\x1b@hola");
+    }
+
+    #[test]
+    fn prueba_todas_las_direcciones_de_un_nombre() {
+        // "localhost" suele resolver primero a ::1; la escucha solo está en IPv4.
+        let escucha = TcpListener::bind("127.0.0.1:0").unwrap();
+        let puerto = escucha.local_addr().unwrap().port();
+        let hilo = std::thread::spawn(move || {
+            let (mut s, _) = escucha.accept().unwrap();
+            let mut recibido = Vec::new();
+            s.read_to_end(&mut recibido).unwrap();
+            recibido
+        });
+        enviar(
+            &Conexion::Red {
+                host: "localhost".into(),
+                puerto,
+            },
+            b"ok",
+        )
+        .unwrap();
+        assert_eq!(hilo.join().unwrap(), b"ok");
     }
 
     #[test]

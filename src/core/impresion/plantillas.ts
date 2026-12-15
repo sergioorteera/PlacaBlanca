@@ -1,6 +1,6 @@
 import { formatearPesos } from "../dinero";
 import { formatearFechaHora } from "../fechas";
-import { type AnchoPapel, type Linea, columnas, dosColumnas, separador } from "./documento";
+import { type AnchoPapel, type Linea, columnas, dosColumnas, parrafo, separador } from "./documento";
 
 export interface DatosParqueadero {
   nombre: string;
@@ -12,12 +12,11 @@ export interface DatosParqueadero {
 
 /** Encabezado común a tiquetes, recibos y cierres. */
 export function encabezado(p: DatosParqueadero, ancho: AnchoPapel): Linea[] {
-  const lineas: Linea[] = [
-    { tipo: "texto", texto: p.nombre, negrita: true, tamano: 2, alineacion: "centro" },
-  ];
-  if (p.nit) lineas.push({ tipo: "texto", texto: `NIT ${p.nit}`, alineacion: "centro" });
-  if (p.direccion) lineas.push({ tipo: "texto", texto: p.direccion, alineacion: "centro" });
-  if (p.telefono) lineas.push({ tipo: "texto", texto: `Tel. ${p.telefono}`, alineacion: "centro" });
+  const centro = { alineacion: "centro" } as const;
+  const lineas: Linea[] = parrafo(p.nombre, ancho, { negrita: true, tamano: 2, ...centro });
+  if (p.nit) lineas.push(...parrafo(`NIT ${p.nit}`, ancho, centro));
+  if (p.direccion) lineas.push(...parrafo(p.direccion, ancho, centro));
+  if (p.telefono) lineas.push(...parrafo(`Tel. ${p.telefono}`, ancho, centro));
   lineas.push(separador(columnas(ancho)));
   return lineas;
 }
@@ -44,7 +43,7 @@ export function plantillaPrueba(p: DatosParqueadero, ancho: AnchoPapel, fechaIso
     separador(cols),
     { tipo: "barras", datos: "T000001", alineacion: "centro" },
     { tipo: "qr", datos: "PLACABLANCA-PRUEBA", alineacion: "centro" },
-    { tipo: "texto", texto: p.leyenda_recibo, alineacion: "centro" },
+    ...parrafo(p.leyenda_recibo, ancho, { alineacion: "centro" }),
     { tipo: "avanzar", lineas: 3 },
     { tipo: "corte" },
   ];

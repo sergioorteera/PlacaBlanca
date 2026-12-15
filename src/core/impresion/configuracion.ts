@@ -38,7 +38,14 @@ export const esquemaImpresora = z
     }
     if (v.conexion === "red") {
       const r = destinoRed.safeParse(v.destino);
-      if (!r.success) ctx.addIssue({ code: "custom", path: ["destino"], message: r.error.issues[0].message });
+      if (!r.success) {
+        ctx.addIssue({ code: "custom", path: ["destino"], message: r.error.issues[0].message });
+        return;
+      }
+      const puerto = v.destino.split(":")[1];
+      if (puerto !== undefined && (Number(puerto) < 1 || Number(puerto) > 65535)) {
+        ctx.addIssue({ code: "custom", path: ["destino"], message: "El puerto debe estar entre 1 y 65535" });
+      }
     }
   });
 
