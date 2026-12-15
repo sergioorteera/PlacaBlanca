@@ -181,13 +181,40 @@ pub fn copiar_a(copia: &Path, carpeta: &Path) -> Resultado<PathBuf> {
     Ok(destino)
 }
 
+/// Tablas, vistas, índices y disparadores con su SQL: lo que protege los datos.
+fn esquema(c: &Connection) -> Resultado<Vec<(String, String, String)>> {
+    let mut s = c.prepare(
+        "SELECT type, name, coalesce(sql, '') FROM sqlite_master
+         WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name",
+    )?;
+    let filas = s
+        .query_map([], |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(filas)
+}
+
 /// Reemplaza la base actual por la copia. Antes guarda una copia de lo que hay en `carpeta`.
+/// Si la copia, ya migrada, no queda con el mismo esquema que esta versión (por ejemplo, le
+/// quitaron disparadores) o falla una migración, se vuelve a lo que había.
 pub fn restaurar(base: &Base, origen: &Path, carpeta: &Path) -> Resultado<PathBuf> {
     verificar(origen)?;
     let respaldo = crear(base, carpeta, "antes-de-restaurar")?;
     base.con(|c| {
+        let esperado = esquema(c)?;
         c.restore(MAIN_DB, origen, None::<fn(rusqlite::backup::Progress)>)?;
-        db::migrar(c)?;
+        let resultado = db::migrar(c).and_then(|_| {
+            if esquema(c)? == esperado {
+                Ok(())
+            } else {
+                Err(Error::Otro(
+                    "La copia está incompleta o fue modificada: no coincide con la estructura de PlacaBlanca".into(),
+                ))
+            }
+        });
+        if let Err(e) = resultado {
+            c.restore(MAIN_DB, &respaldo, None::<fn(rusqlite::backup::Progress)>)?;
+            return Err(Error::Otro(format!("No se restauró la copia. {e}")));
+        }
         Ok(())
     })?;
     Ok(respaldo)
@@ -267,5 +294,30 @@ mod pruebas {
                 .to_string()
                 .contains("más nueva")
         );
+    }
+
+    #[test]
+    fn rechaza_copias_sin_las_protecciones_y_deja_todo_como_estaba() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = Base::abrir(&dir.path().join("p.db")).unwrap();
+        let copias = dir.path().join("copias");
+        let copia = crear(&base, &copias, "").unwrap();
+        // Alguien le quita un disparador a la copia.
+        Connection::open(&copia)
+            .unwrap()
+            .execute_batch("DROP TRIGGER anulaciones_inmutables")
+            .unwrap();
+        let e = restaurar(&base, &copia, &copias).unwrap_err().to_string();
+        assert!(e.contains("modificada"), "{e}");
+        let sigue: i64 = base
+            .con(|c| {
+                Ok(c.query_row(
+                    "SELECT count(*) FROM sqlite_master WHERE name = 'anulaciones_inmutables'",
+                    [],
+                    |f| f.get(0),
+                )?)
+            })
+            .unwrap();
+        assert_eq!(sigue, 1);
     }
 }

@@ -137,7 +137,11 @@ struct CopiaHecha {
 fn copiar_a_extra(base: &Base, ruta: &std::path::Path) -> (Option<String>, Option<String>) {
     match carpeta_extra(base) {
         Ok(Some(extra)) => match copias::copiar_a(ruta, &extra) {
-            Ok(d) => (Some(d.display().to_string()), None),
+            Ok(d) => {
+                // Allá también se conservan solo las más recientes.
+                let _ = copias::rotar(&extra, copias::CONSERVAR);
+                (Some(d.display().to_string()), None)
+            }
             Err(e) => (None, Some(e.to_string())),
         },
         Ok(None) => (None, None),
@@ -175,8 +179,19 @@ async fn copia_automatica(
     carpeta: State<'_, CarpetaCopias>,
 ) -> Resultado<Option<CopiaHecha>> {
     sesion.exigir()?;
-    let Some(ruta) = copias::automatica(&base, &carpeta.0)? else {
-        return Ok(None);
+    let ruta = match copias::automatica(&base, &carpeta.0)? {
+        Some(ruta) => ruta,
+        None => {
+            // No tocaba copia nueva, pero si la última no alcanzó a quedar en la carpeta
+            // adicional (la USB no estaba), se intenta de nuevo.
+            let Some(ultima) = copias::listar(&carpeta.0)?.into_iter().next() else {
+                return Ok(None);
+            };
+            match carpeta_extra(&base)? {
+                Some(extra) if !extra.join(&ultima.nombre).exists() => PathBuf::from(ultima.ruta),
+                _ => return Ok(None),
+            }
+        }
     };
     let (extra, aviso) = copiar_a_extra(&base, &ruta);
     Ok(Some(CopiaHecha {
@@ -212,13 +227,14 @@ async fn restaurar_copia(
         ));
     }
     let respaldo = copias::restaurar(&base, std::path::Path::new(&ruta), &carpeta.0)?;
+    // La base ya cambió: la sesión se cierra pase lo que pase con la auditoría.
     sesion.fijar(None);
-    sesion::auditar_accion(
+    let _ = sesion::auditar_accion(
         &base,
         "restaurar_copia",
         &s,
         serde_json::json!({ "origen": ruta, "respaldo": respaldo }),
-    )?;
+    );
     Ok(respaldo.display().to_string())
 }
 
