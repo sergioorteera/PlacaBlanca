@@ -10,7 +10,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::error::{Error, Resultado};
-use crate::permisos::{self, Rol};
+use crate::permisos::{self, Decision, Modo, Rol};
+use rusqlite::hooks::{AuthContext, Authorization};
+use std::sync::Arc;
 
 /// Migraciones embebidas en el ejecutable, en orden. Nunca se edita una ya publicada:
 /// todo cambio va en un archivo nuevo con el siguiente número.
@@ -93,24 +95,47 @@ impl Base {
 
     /// Solo lectura: una sentencia que escriba se rechaza.
     pub fn consultar(&self, sql: &str, params: &[Value]) -> Resultado<Vec<Map<String, Value>>> {
-        self.con(|c| Ok(ejecutar(c, sql, params, Escritura::Prohibida)?.filas))
+        self.con(|c| con_autorizador(c, Modo::Lectura, |c| Ok(ejecutar(c, sql, params)?.filas)))
     }
 
     /// Ejecuta todas las sentencias en una sola transacción: o quedan todas o ninguna.
-    /// Cada escritura se verifica contra el rol de quien tiene la sesión.
+    /// Cada sentencia pasa por el autorizador con el rol de quien tiene la sesión, y las
+    /// filas de auditoría que agregue quedan a nombre de ese usuario.
     pub fn transaccion(
         &self,
         sentencias: &[Sentencia],
         rol: Rol,
+        usuario_id: &str,
     ) -> Resultado<Vec<ResultadoSentencia>> {
         self.con(|c| {
-            let tx = c.transaction()?;
-            let mut resultados = Vec::with_capacity(sentencias.len());
-            for s in sentencias {
-                resultados.push(ejecutar(&tx, &s.sql, &s.params, Escritura::ConRol(rol))?);
+            c.execute_batch("BEGIN IMMEDIATE")?;
+            let resultado = (|| {
+                let ultima_auditoria: i64 =
+                    c.query_row("SELECT coalesce(max(rowid), 0) FROM auditoria", [], |f| {
+                        f.get(0)
+                    })?;
+                let resultados = con_autorizador(c, Modo::Escritura(rol), |c| {
+                    sentencias
+                        .iter()
+                        .map(|s| ejecutar(c, &s.sql, &s.params))
+                        .collect::<Resultado<Vec<_>>>()
+                })?;
+                c.execute(
+                    "UPDATE auditoria SET usuario_id = ?1 WHERE rowid > ?2",
+                    rusqlite::params![usuario_id, ultima_auditoria],
+                )?;
+                Ok(resultados)
+            })();
+            match resultado {
+                Ok(r) => {
+                    c.execute_batch("COMMIT")?;
+                    Ok(r)
+                }
+                Err(e) => {
+                    let _ = c.execute_batch("ROLLBACK");
+                    Err(e)
+                }
             }
-            tx.commit()?;
-            Ok(resultados)
         })
     }
 
@@ -181,32 +206,41 @@ fn a_json(v: ValueRef<'_>) -> Value {
     }
 }
 
-enum Escritura {
-    Prohibida,
-    ConRol(Rol),
-}
-
-/// Columnas que nunca salen de la capa nativa.
+/// Columnas que nunca salen de la capa nativa (el autorizador ya las devuelve en NULL).
 const COLUMNAS_OCULTAS: &[&str] = &["hash_clave"];
 
-fn ejecutar(
-    c: &Connection,
-    sql: &str,
-    params: &[Value],
-    escritura: Escritura,
-) -> Resultado<ResultadoSentencia> {
+/// Activa el autorizador de SQLite mientras corre `f` y lo quita al terminar.
+/// Si SQLite niega una sentencia, se devuelve el motivo en español.
+fn con_autorizador<T>(
+    c: &mut Connection,
+    modo: Modo,
+    f: impl FnOnce(&Connection) -> Resultado<T>,
+) -> Resultado<T> {
+    let motivo: Arc<Mutex<Option<&'static str>>> = Arc::default();
+    let motivo_hook = Arc::clone(&motivo);
+    c.authorizer(Some(move |ctx: AuthContext<'_>| {
+        match permisos::decidir(modo, &ctx.action) {
+            Decision::Permitir => Authorization::Allow,
+            Decision::Ocultar => Authorization::Ignore,
+            Decision::Negar(m) => {
+                if let Ok(mut g) = motivo_hook.lock() {
+                    g.get_or_insert(m);
+                }
+                Authorization::Deny
+            }
+        }
+    }))?;
+    let resultado = f(c);
+    c.authorizer(None::<fn(AuthContext<'_>) -> Authorization>)?;
+    resultado.map_err(|e| match (e, motivo.lock().ok().and_then(|g| *g)) {
+        (Error::Base(_), Some(m)) => Error::Permiso(m.into()),
+        (e, _) => e,
+    })
+}
+
+fn ejecutar(c: &Connection, sql: &str, params: &[Value]) -> Resultado<ResultadoSentencia> {
     let valores = params.iter().map(a_sql).collect::<Resultado<Vec<_>>>()?;
     let mut stmt = c.prepare(sql)?;
-    if !stmt.readonly() {
-        match escritura {
-            Escritura::Prohibida => {
-                return Err(Error::Permiso(
-                    "Las consultas solo pueden leer datos".into(),
-                ));
-            }
-            Escritura::ConRol(rol) => permisos::verificar_escritura(sql, rol)?,
-        }
-    }
     let columnas: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
     let mut filas = Vec::new();
     let mut rows = stmt.query(params_from_iter(valores))?;
@@ -239,7 +273,20 @@ mod pruebas {
 
     impl Base {
         fn transaccion_admin(&self, s: &[Sentencia]) -> Resultado<Vec<ResultadoSentencia>> {
-            self.transaccion(s, Rol::Admin)
+            self.transaccion(s, Rol::Admin, "admin")
+        }
+
+        fn con_usuarios(self) -> Self {
+            self.con(|c| {
+                c.execute_batch(
+                    "INSERT INTO usuarios (id, nombre, usuario, hash_clave, rol, creado_en) VALUES
+                       ('admin', 'A', 'admin', 'secreto', 'admin', 'x'),
+                       ('cajero', 'C', 'cajero', 'secreto', 'cajero', 'x');",
+                )?;
+                Ok(())
+            })
+            .unwrap();
+            self
         }
     }
 
@@ -250,6 +297,14 @@ mod pruebas {
             .consultar("UPDATE parqueadero SET nombre = 'x'", &[])
             .unwrap_err();
         assert!(e.to_string().contains("solo pueden leer"));
+        // Tampoco con RETURNING para disimular la escritura.
+        assert!(
+            base.consultar(
+                "INSERT INTO clientes (id, nombre) VALUES ('c', 'x') RETURNING id",
+                &[]
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -274,12 +329,126 @@ mod pruebas {
         let r = base.transaccion(
             &[s("UPDATE tarifas SET vigente_hasta = ?", vec![json!("x")])],
             Rol::Cajero,
+            "cajero",
         );
         assert!(
             r.unwrap_err()
                 .to_string()
                 .contains("solo para el administrador")
         );
+    }
+
+    #[test]
+    fn el_autorizador_ve_la_tabla_real_aunque_se_disfrace() {
+        let base = Base::en_memoria().unwrap().con_usuarios();
+        for sql in [
+            "update main.usuarios set rol = 'admin'",
+            r#"update "main"."usuarios" set rol = 'admin'"#,
+            "update usuarios/**/set rol = 'admin'",
+            "UPDATE main.tarifas SET vigente_hasta = 'x'",
+            "with x as (select 1) update tarifas set vigente_hasta = 'x'",
+        ] {
+            let r = base.transaccion(&[s(sql, vec![])], Rol::Cajero, "cajero");
+            assert!(matches!(r, Err(Error::Permiso(_))), "{sql}");
+        }
+        let rol: String = base
+            .con(|c| {
+                Ok(
+                    c.query_row("SELECT rol FROM usuarios WHERE id = 'cajero'", [], |f| {
+                        f.get(0)
+                    })?,
+                )
+            })
+            .unwrap();
+        assert_eq!(rol, "cajero");
+    }
+
+    #[test]
+    fn el_hash_no_sale_ni_con_alias_ni_con_funciones() {
+        let base = Base::en_memoria().unwrap().con_usuarios();
+        for sql in [
+            "SELECT hash_clave AS h FROM usuarios",
+            "SELECT substr(hash_clave, 1) AS h FROM usuarios",
+            "SELECT (SELECT hash_clave FROM main.usuarios LIMIT 1) AS h",
+        ] {
+            let filas = base.consultar(sql, &[]).unwrap();
+            assert!(filas.iter().all(|f| f["h"].is_null()), "{sql}");
+        }
+    }
+
+    #[test]
+    fn la_auditoria_solo_crece_y_queda_a_nombre_de_la_sesion() {
+        let base = Base::en_memoria().unwrap().con_usuarios();
+        base.transaccion(
+            &[s(
+                "INSERT INTO auditoria (id, fecha, accion, entidad, usuario_id) VALUES ('a1', 'x', 'falsa', 'x', 'admin')",
+                vec![],
+            )],
+            Rol::Cajero,
+            "cajero",
+        )
+        .unwrap();
+        let autor: String = base
+            .con(|c| {
+                Ok(c.query_row(
+                    "SELECT usuario_id FROM auditoria WHERE id = 'a1'",
+                    [],
+                    |f| f.get(0),
+                )?)
+            })
+            .unwrap();
+        assert_eq!(autor, "cajero");
+        for rol in [Rol::Admin, Rol::Cajero] {
+            let r = base.transaccion(
+                &[s("UPDATE auditoria SET accion = 'x'", vec![])],
+                rol,
+                "admin",
+            );
+            assert!(
+                r.unwrap_err()
+                    .to_string()
+                    .contains("auditoría no se puede modificar")
+            );
+        }
+    }
+
+    #[test]
+    fn no_se_permiten_ddl_ni_pragmas_ni_borrar() {
+        let base = Base::en_memoria().unwrap();
+        for sql in [
+            "DROP TABLE pagos",
+            "PRAGMA foreign_keys = OFF",
+            "DELETE FROM pagos",
+            "CREATE TABLE x (a)",
+            "ATTACH DATABASE 'otra.db' AS otra",
+        ] {
+            let r = base.transaccion(&[s(sql, vec![])], Rol::Admin, "admin");
+            assert!(matches!(r, Err(Error::Permiso(_))), "{sql}");
+        }
+        assert!(matches!(
+            base.consultar("PRAGMA foreign_keys = OFF", &[]),
+            Err(Error::Permiso(_))
+        ));
+        let fk: i64 = base
+            .con(|c| Ok(c.query_row("PRAGMA foreign_keys", [], |f| f.get(0))?))
+            .unwrap();
+        assert_eq!(fk, 1);
+    }
+
+    #[test]
+    fn el_cajero_avanza_consecutivos() {
+        let base = Base::en_memoria().unwrap();
+        let r = base
+            .transaccion(
+                &[s(
+                    "UPDATE consecutivos SET siguiente = siguiente + 1 WHERE nombre = 'tiquete' RETURNING siguiente",
+                    vec![],
+                )],
+                Rol::Cajero,
+                "cajero",
+            )
+            .unwrap();
+        assert_eq!(r[0].filas[0]["siguiente"], json!(2));
     }
 
     #[test]

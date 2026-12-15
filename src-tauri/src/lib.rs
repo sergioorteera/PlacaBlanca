@@ -23,9 +23,11 @@ struct RutaBase(PathBuf);
 #[tauri::command]
 async fn consultar(
     base: State<'_, Base>,
+    sesion: State<'_, EstadoSesion>,
     sql: String,
     params: Option<Vec<Value>>,
 ) -> Resultado<Vec<Map<String, Value>>> {
+    sesion.exigir()?;
     base.consultar(&sql, &params.unwrap_or_default())
 }
 
@@ -36,7 +38,7 @@ async fn transaccion(
     sentencias: Vec<Sentencia>,
 ) -> Resultado<Vec<ResultadoSentencia>> {
     let s = sesion.exigir()?;
-    base.transaccion(&sentencias, s.rol)
+    base.transaccion(&sentencias, s.rol, &s.usuario_id)
 }
 
 #[tauri::command]

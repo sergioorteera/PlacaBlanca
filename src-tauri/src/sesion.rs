@@ -96,6 +96,16 @@ fn verificar(clave: &str, hash: &str) -> bool {
         .unwrap_or(false)
 }
 
+fn hash_de_relleno() -> &'static str {
+    static HASH: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    HASH.get_or_init(|| {
+        Argon2::default()
+            .hash_password(b"relleno-placablanca")
+            .map(|h| h.to_string())
+            .unwrap_or_default()
+    })
+}
+
 fn validar_clave(clave: &str) -> Resultado<()> {
     if clave.chars().count() < LARGO_MINIMO_CLAVE {
         return Err(Error::Otro(format!(
@@ -131,7 +141,7 @@ fn validar_nombre(nombre: &str) -> Resultado<String> {
 fn auditar(
     c: &Connection,
     accion: &str,
-    entidad_id: &str,
+    entidad_id: Option<&str>,
     datos: serde_json::Value,
     usuario_id: Option<&str>,
 ) -> Resultado<()> {
@@ -204,7 +214,7 @@ pub fn crear_primer_admin(base: &Base, mut n: NuevoUsuario) -> Resultado<Sesion>
         auditar(
             &tx,
             "crear_primer_admin",
-            &s.usuario_id,
+            Some(&s.usuario_id),
             serde_json::json!({ "usuario": s.usuario }),
             Some(&s.usuario_id),
         )?;
@@ -233,12 +243,24 @@ pub fn iniciar_sesion(base: &Base, usuario: &str, clave: &str) -> Resultado<Sesi
             .optional()?;
         // Mismo mensaje si el usuario no existe o la clave está mal: no se revela cuál falló.
         let incorrecto = || Error::Permiso("Usuario o clave incorrectos".into());
-        let (id, nombre, usuario, hash, rol) = fila.ok_or_else(incorrecto)?;
+        let Some((id, nombre, usuario, hash, rol)) = fila else {
+            // Se verifica contra un hash de relleno para tardar lo mismo que con un usuario real
+            // y no revelar cuáles usuarios existen.
+            let _ = verificar(clave, hash_de_relleno());
+            auditar(
+                c,
+                "inicio_fallido",
+                None,
+                serde_json::json!({ "usuario": usuario }),
+                None,
+            )?;
+            return Err(incorrecto());
+        };
         if !verificar(clave, &hash) {
-            auditar(c, "inicio_fallido", &id, serde_json::json!({}), None)?;
+            auditar(c, "inicio_fallido", Some(&id), serde_json::json!({}), None)?;
             return Err(incorrecto());
         }
-        auditar(c, "iniciar_sesion", &id, serde_json::json!({}), Some(&id))?;
+        auditar(c, "iniciar_sesion", Some(&id), serde_json::json!({}), Some(&id))?;
         Ok(Sesion {
             usuario_id: id,
             nombre,
@@ -255,7 +277,7 @@ pub fn crear_usuario(base: &Base, admin: &Sesion, n: NuevoUsuario) -> Resultado<
         auditar(
             &tx,
             "crear_usuario",
-            &s.usuario_id,
+            Some(&s.usuario_id),
             serde_json::json!({ "usuario": s.usuario, "rol": s.rol }),
             Some(&admin.usuario_id),
         )?;
@@ -297,7 +319,7 @@ pub fn actualizar_usuario(base: &Base, admin: &Sesion, cambios: CambiosUsuario) 
         auditar(
             &tx,
             "actualizar_usuario",
-            &cambios.id,
+            Some(&cambios.id),
             serde_json::json!({ "nombre": nombre, "rol": cambios.rol, "activo": cambios.activo }),
             Some(&admin.usuario_id),
         )?;
@@ -347,7 +369,7 @@ pub fn cambiar_clave(
             } else {
                 "restablecer_clave"
             },
-            usuario_id,
+            Some(usuario_id),
             serde_json::json!({}),
             Some(&quien.usuario_id),
         )?;
@@ -487,6 +509,7 @@ mod pruebas {
     fn todo_queda_en_auditoria() {
         let (base, admin) = base_con_admin();
         let _ = iniciar_sesion(&base, "admin", "mala");
+        let _ = iniciar_sesion(&base, "no_existe", "mala");
         crear_usuario(&base, &admin, nuevo("caja1", Rol::Cajero)).unwrap();
         let acciones: Vec<String> = base
             .con(|c| {
@@ -499,7 +522,12 @@ mod pruebas {
             .unwrap();
         assert_eq!(
             acciones,
-            vec!["crear_primer_admin", "inicio_fallido", "crear_usuario"]
+            vec![
+                "crear_primer_admin",
+                "inicio_fallido",
+                "inicio_fallido",
+                "crear_usuario"
+            ]
         );
     }
 }

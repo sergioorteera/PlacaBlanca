@@ -182,10 +182,14 @@ export function AccionesDialogo({ children }: { children: ReactNode }) {
   return <div className="mt-6 flex justify-end gap-2">{children}</div>;
 }
 
-/** Convierte el texto de un campo numérico en número; vacío es null. */
+/**
+ * Convierte el valor de un `<input type="number">` en número; vacío es null.
+ * El navegador siempre usa punto decimal, así que no se quitan puntos: un decimal
+ * llega como decimal y la validación de enteros lo rechaza.
+ */
 export function numeroDe(texto: string): number | null {
   if (texto.trim() === "") return null;
-  const n = Number(texto.replace(/\./g, ""));
+  const n = Number(texto);
   return Number.isFinite(n) ? n : null;
 }
 
