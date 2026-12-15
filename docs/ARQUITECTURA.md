@@ -1,0 +1,131 @@
+# Arquitectura de PlacaBlanca
+
+Este documento define cómo está organizado el código y las reglas que lo mantienen ordenado a
+medida que crece. Las reglas de capas del frontend se verifican automáticamente con ESLint
+(`npm run lint`) y en CI: si una capa importa algo que no le corresponde, el PR no pasa.
+
+## Principios
+
+1. **La lógica de negocio es pura y está probada.** Cuánto cobrar, cuánto debe haber en caja y
+   cómo se ve un recibo se decide en funciones de TypeScript sin React, sin base y sin Tauri.
+   Se prueban con Vitest sin abrir la app.
+2. **Las dependencias van en una sola dirección.** La interfaz conoce los datos, los datos
+   conocen el núcleo, y el núcleo no conoce a nadie.
+3. **La capa nativa es delgada.** Rust solo hace lo que el navegador no puede: base de datos,
+   impresión, copias de seguridad y licencia. Cambiar de Tauri a Electron solo reescribe esa capa.
+4. **La base hace cumplir sus propias reglas.** Llaves foráneas, índices únicos parciales y
+   CHECK protegen los datos aunque haya un error en el código.
+5. **Todo cobro es atómico.** Cada operación que escribe varias tablas va en una transacción:
+   queda completa o no queda.
+6. **Preparado para crecer.** UUID v7, fechas con zona, dinero entero y SQL generado con Kysely
+   permiten pasar a PostgreSQL y a varias sedes sin rehacer el modelo.
+
+## Capas
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ app/         Arranque, proveedores, marco y enrutador        │
+├─────────────────────────────────────────────────────────────┤
+│ modulos/     Un directorio por módulo de negocio:            │
+│              pantallas, formularios y consultas React Query  │
+├──────────────────────────────┬──────────────────────────────┤
+│ ui/                          │ data/                        │
+│ Componentes visuales         │ repositorios/  operaciones   │
+│ reutilizables y estilos      │ base/          Kysely+esquema│
+│                              │ plataforma/    puente Tauri  │
+├──────────────────────────────┴──────────────────────────────┤
+│ core/        Lógica pura: tarifas, caja, impresión, formato  │
+╞═════════════════════════════════════════════════════════════╡
+│ src-tauri/   Rust: SQLite (consultar, transaccion),          │
+│              ESC/POS, copias, licencia                        │
+└─────────────────────────────────────────────────────────────┘
+```
+
+| Capa                | Puede importar                                       | No puede importar                         |
+| ------------------- | ---------------------------------------------------- | ----------------------------------------- |
+| `core`              | solo `core` y librerías puras (Zod, uuid)            | React, Tauri, Kysely, cualquier otra capa |
+| `data`              | `core`                                               | React, `ui`, `modulos`, `app`             |
+| `data/repositorios` | `core`, `data/base`, `data/plataforma`               | `@tauri-apps` directo                     |
+| `ui`                | librerías visuales                                   | `data`, `modulos`, `app`, Tauri           |
+| `modulos`           | `core`, `ui`, `data/repositorios`, `data/plataforma` | `data/base` (SQL), Tauri, `app`           |
+| `app`               | todo                                                 | —                                         |
+
+### Qué va en cada lugar
+
+- **`core/`**: funciones puras con sus tipos. Ejemplos: `calcularCobro(entrada, salida, tarifa)`
+  (módulo 3), el arqueo de caja (módulo 5), las plantillas de recibos. Cada función nueva lleva
+  pruebas en `tests/`.
+- **`data/base/`**: el esquema tipado de Kysely (`esquema.ts`, espejo de `migrations/`) y los
+  ayudantes `consultar` y `enTransaccion`.
+- **`data/repositorios/`**: una función por operación de negocio (`registrarEntrada`,
+  `cobrarSalida`, `guardarImpresora`). Arman el SQL con Kysely, agrupan las escrituras en una
+  transacción y dejan rastro en `auditoria` cuando corresponde. Las pantallas nunca escriben SQL.
+- **`data/plataforma/`**: el único archivo que llama a Tauri (`invoke`).
+- **`ui/`**: componentes de presentación sin estado de negocio (botones, campos, tarjetas, tablas).
+- **`modulos/<nombre>/`**: las pantallas del módulo, sus formularios y sus hooks de React Query.
+  Cada módulo exporta en `index.ts` sus pantallas (ruta, título, componente); el menú y las rutas
+  se generan desde `app/modulos.ts`.
+
+## Cómo agregar un módulo
+
+1. Lógica pura en `src/core/<tema>/` con pruebas en `tests/`.
+2. Si cambia la base: migración nueva `migrations/000N_descripcion.sql`, agregarla a
+   `MIGRACIONES` en `src-tauri/src/db.rs` y actualizar `src/data/base/esquema.ts`.
+3. Operaciones en `src/data/repositorios/<tema>.ts`.
+4. Pantallas en `src/modulos/<tema>/` y su `index.ts` con las pantallas.
+5. Registrar el módulo en `src/app/modulos.ts`.
+
+## Backend nativo (Rust)
+
+```
+src-tauri/src/
+  lib.rs                  comandos expuestos a la interfaz y arranque
+  db.rs                   apertura, pragmas, migraciones, consultar y transaccion
+  error.rs                errores con mensajes en español
+  impresion/escpos.rs     líneas -> bytes ESC/POS (páginas de códigos PC850 y 1252)
+  impresion/transporte.rs USB (usbprint), red 9100, cola RAW de Windows, archivo
+```
+
+Comandos: `consultar`, `transaccion`, `estado_base`, `imprimir`, `listar_impresoras`. Un comando
+nuevo solo se agrega cuando algo no se puede hacer desde TypeScript.
+
+**Concurrencia:** una sola conexión protegida por un `Mutex`. Un parqueadero tiene una o dos
+cajas por equipo, así que no hace falta un pool; WAL permite leer mientras se escribe.
+
+## Base de datos
+
+- Migraciones numeradas en `migrations/`, embebidas en el ejecutable, aplicadas al abrir y
+  registradas en `schema_migraciones`. Una migración publicada no se edita nunca.
+- Nada se borra: lo anulado cambia de estado y queda en `anulaciones` y `auditoria`.
+- El cálculo de reportes sale de `pagos` y `gastos` mediante vistas, para que nunca haya dos
+  versiones de la misma cifra.
+
+## Escalabilidad
+
+| Necesidad futura                | Cómo la soporta el diseño                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------------------------ |
+| Más módulos y pantallas         | Registro de módulos, capas verificadas por ESLint                                          |
+| Más reglas de cobro             | Funciones puras en `core` con pruebas de cientos de casos                                  |
+| Varias cajas en red local       | La capa `data` se puede apuntar a un servidor sin tocar pantallas                          |
+| Varias sedes                    | UUID v7, fechas con zona y Kysely permiten un PostgreSQL central con SQLite local por sede |
+| Otra plataforma (Electron, web) | Solo cambia `data/plataforma` y `src-tauri`                                                |
+
+## Usabilidad
+
+- Pensada para cajero con teclado y lector de código de barras: placa y escaneo como entrada
+  principal (módulo 3), atajos de teclado y foco automático.
+- Textos en español claro, errores explicados con lo que el usuario debe hacer.
+- Funciona sin internet; la impresión no pasa por el diálogo de Windows.
+- Pantallas mínimas de 1024×640 para equipos modestos.
+
+## Calidad
+
+| Comando                                           | Qué revisa                                               |
+| ------------------------------------------------- | -------------------------------------------------------- |
+| `npm run lint`                                    | Reglas de capas y buenas prácticas de React y TypeScript |
+| `npm run formato:revisar`                         | Formato con Prettier                                     |
+| `npm run typecheck`                               | Tipos de TypeScript en modo estricto                     |
+| `npm test`                                        | Núcleo, esquema de la base y consultas de Kysely         |
+| `cargo fmt --check`, `cargo clippy`, `cargo test` | Capa nativa                                              |
+
+Todo corre en CI en cada PR, y el instalador de Windows se construye en el mismo flujo.

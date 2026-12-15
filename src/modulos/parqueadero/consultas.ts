@@ -1,0 +1,26 @@
+/**
+ * Consultas de React Query compartidas por varios módulos. Las claves viven en un solo
+ * lugar para que invalidar después de guardar sea consistente.
+ */
+import { useQuery } from "@tanstack/react-query";
+import { enEscritorio, nativo } from "@/data/plataforma/nativo";
+import { obtenerOcupacion, obtenerParqueadero } from "@/data/repositorios/parqueadero";
+
+export const claves = {
+  parqueadero: ["parqueadero"] as const,
+  ocupacion: ["ocupacion"] as const,
+  estadoBase: ["estado-base"] as const,
+  impresoras: ["impresoras"] as const,
+};
+
+export const useParqueadero = () =>
+  useQuery({ queryKey: claves.parqueadero, queryFn: obtenerParqueadero, enabled: enEscritorio() });
+
+export const useOcupacion = () =>
+  useQuery({ queryKey: claves.ocupacion, queryFn: obtenerOcupacion, enabled: enEscritorio() });
+
+export const useEstadoBase = () =>
+  useQuery({ queryKey: claves.estadoBase, queryFn: nativo.estadoBase, enabled: enEscritorio() });
+
+export const useImpresorasDisponibles = () =>
+  useQuery({ queryKey: claves.impresoras, queryFn: nativo.listarImpresoras, enabled: enEscritorio() });
