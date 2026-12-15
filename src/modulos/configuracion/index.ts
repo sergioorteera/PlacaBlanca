@@ -2,6 +2,7 @@ import type { Modulo } from "@/modulos/tipos";
 import { PantallaMediosPago, PantallaTiposVehiculo } from "./PantallaCatalogos";
 import { PantallaImpresora } from "./PantallaImpresora";
 import { PantallaParqueadero } from "./PantallaParqueadero";
+import { PantallaPlanes } from "./PantallaPlanes";
 import { PantallaTarifas } from "./PantallaTarifas";
 
 export const moduloConfiguracion: Modulo = {
@@ -20,6 +21,12 @@ export const moduloConfiguracion: Modulo = {
       permiso: "configurar",
     },
     { ruta: "/configuracion/tarifas", titulo: "Tarifas", componente: PantallaTarifas, permiso: "configurar" },
+    {
+      ruta: "/configuracion/planes",
+      titulo: "Planes de mensualidad",
+      componente: PantallaPlanes,
+      permiso: "configurar",
+    },
     {
       ruta: "/configuracion/medios-pago",
       titulo: "Medios de pago",

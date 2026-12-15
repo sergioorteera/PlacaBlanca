@@ -1,6 +1,47 @@
+import { Link } from "@tanstack/react-router";
+import { ahoraIso } from "@/core/fechas";
+import { diasRestantes, estadoMensualidad, ultimoDia } from "@/core/mensualidades/vigencia";
 import { Aviso, Tarjeta, mensajeError } from "@/ui/componentes";
 import { enEscritorio } from "@/data/plataforma/nativo";
-import { useEstadoBase, useOcupacion, useParqueadero } from "@/modulos/parqueadero/consultas";
+import {
+  useEstadoBase,
+  useMensualidades,
+  useOcupacion,
+  useParqueadero,
+} from "@/modulos/parqueadero/consultas";
+
+/** Aviso de mensualidades que vencen pronto, para llamar al cliente a tiempo. */
+function AvisoMensualidades() {
+  const mensualidades = useMensualidades();
+  const ahora = ahoraIso();
+  const porVencer = (mensualidades.data ?? []).filter(
+    (m) => estadoMensualidad({ ...m, inicio: m.cubierta_desde ?? m.inicio }, ahora) === "por_vencer",
+  );
+  if (porVencer.length === 0) return null;
+  return (
+    <Tarjeta titulo={`Mensualidades por vencer (${porVencer.length})`}>
+      <ul className="divide-y divide-slate-100 text-sm">
+        {porVencer.slice(0, 8).map((m) => {
+          const dias = diasRestantes(m.fin, ahora);
+          return (
+            <li key={m.id} className="flex justify-between py-1.5">
+              <span>
+                <span className="font-mono font-semibold">{m.placa}</span> · {m.cliente}
+                {m.telefono && <span className="text-slate-500"> · {m.telefono}</span>}
+              </span>
+              <span className="text-amber-800">
+                hasta el {ultimoDia(m.fin)} ({dias} {dias === 1 ? "día" : "días"})
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <Link to="/mensualidades" className="mt-3 inline-block text-sm text-marca underline">
+        Ver mensualidades
+      </Link>
+    </Tarjeta>
+  );
+}
 
 export function PantallaInicio() {
   const activo = enEscritorio();
@@ -11,6 +52,8 @@ export function PantallaInicio() {
   return (
     <div className="max-w-3xl">
       <h1 className="mb-6 text-2xl font-bold">{parqueadero.data?.nombre ?? "PlacaBlanca"}</h1>
+
+      {activo && <AvisoMensualidades />}
 
       <Tarjeta titulo="Estado del sistema">
         {estado.error && <Aviso tipo="error">{mensajeError(estado.error)}</Aviso>}
@@ -42,9 +85,9 @@ export function PantallaInicio() {
             {ocupacion.data?.map((o) => (
               <tr key={o.tipo_vehiculo_id} className="border-t border-slate-100">
                 <td className="py-2">{o.nombre}</td>
-                <td>{o.cupos}</td>
+                <td>{o.cupos > 0 ? o.cupos : "Sin límite"}</td>
                 <td>{o.ocupados}</td>
-                <td>{o.disponibles}</td>
+                <td>{o.cupos > 0 ? Math.max(0, o.disponibles) : "—"}</td>
               </tr>
             ))}
           </tbody>

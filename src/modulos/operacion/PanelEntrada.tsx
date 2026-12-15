@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { formaPlaca, normalizarPlaca, validarPlaca } from "@/core/operacion/placas";
 import { enEscritorio } from "@/data/plataforma/nativo";
 import { registrarEntrada, tipoConocido } from "@/data/repositorios/estadias";
+import { listarTarifas } from "@/data/repositorios/tarifas";
 import type { Parqueadero } from "@/data/repositorios/parqueadero";
 import type { Turno } from "@/data/repositorios/turnos";
 import { useSesion } from "@/modulos/acceso/sesion";
@@ -89,6 +90,13 @@ export function PanelEntrada({
     const o = ocupacion.data?.find((x) => x.tipo_vehiculo_id === id);
     return o && o.cupos > 0 ? o.disponibles : null;
   };
+  // Sin tarifa la entrada se puede registrar, pero la salida no se podrá cobrar: se avisa ya.
+  const tarifas = useQuery({ queryKey: ["tarifas"], queryFn: listarTarifas, enabled: enEscritorio() });
+  const tipoSinTarifa =
+    tipoId != null &&
+    tarifas.data != null &&
+    !tarifas.data.some((t) => t.tipo_vehiculo_id === tipoId && !t.vigente_hasta);
+  const nombreTipo = activos.find((t) => t.id === tipoId)?.nombre ?? "Este tipo";
   const sinCupo = tipoId != null && (disponibles(tipoId) ?? 1) <= 0;
 
   return (
@@ -136,6 +144,12 @@ export function PanelEntrada({
             );
           })}
         </div>
+        {tipoSinTarifa && (
+          <p className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            {nombreTipo} no tiene tarifa: la salida no se podrá cobrar hasta que el administrador la cree en
+            Configuración, Tarifas.
+          </p>
+        )}
         {sinCupo && (
           <Aviso tipo="error">
             No quedan cupos libres para este tipo. Puede registrar la entrada de todas formas.
