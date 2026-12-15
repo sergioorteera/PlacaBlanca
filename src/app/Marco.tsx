@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { NOMBRE_ROL, puede } from "@/core/permisos";
+import { enEscritorio, nativo } from "@/data/plataforma/nativo";
 import { DialogoCambiarClave } from "@/modulos/acceso/DialogoCambiarClave";
 import { useCerrarSesion, useSesion } from "@/modulos/acceso/sesion";
 import { MODULOS } from "./modulos";
@@ -11,6 +12,12 @@ export function Marco() {
   const cerrar = useCerrarSesion();
   const navegar = useNavigate();
   const [cambiandoClave, setCambiandoClave] = useState(false);
+  const usuarioId = sesion?.usuario_id;
+  // Copia de seguridad del día al iniciar sesión (Rust no hace nada si ya hay una reciente).
+  useEffect(() => {
+    if (usuarioId && enEscritorio())
+      nativo.copiaAutomatica().catch((e: unknown) => console.warn("Copia automática", e));
+  }, [usuarioId]);
   const enlace = "block rounded px-3 py-2 text-sm hover:bg-slate-700";
 
   const modulos = MODULOS.map((m) => ({

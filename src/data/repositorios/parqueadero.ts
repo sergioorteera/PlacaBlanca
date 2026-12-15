@@ -43,3 +43,13 @@ export async function guardarImpresora(sesion: Sesion | null, c: ConfigImpresora
     registroAuditoria(s, "configurar_impresora", "parqueadero", p.id, c),
   ]);
 }
+
+/** Carpeta adicional para las copias de seguridad; "" para quitarla. */
+export async function guardarCarpetaCopias(sesion: Sesion | null, carpeta: string) {
+  const s = exigir(sesion, "configurar");
+  const p = await obtenerParqueadero();
+  await enTransaccion([
+    db.updateTable("parqueadero").set({ carpeta_copias: carpeta.trim() }).where("id", "=", p.id),
+    registroAuditoria(s, "configurar_copias", "parqueadero", p.id, { carpeta: carpeta.trim() }),
+  ]);
+}

@@ -1,4 +1,5 @@
 import type { Modulo } from "@/modulos/tipos";
+import { PantallaCopias } from "./PantallaCopias";
 import { PantallaMediosPago, PantallaTiposVehiculo } from "./PantallaCatalogos";
 import { PantallaImpresora } from "./PantallaImpresora";
 import { PantallaParqueadero } from "./PantallaParqueadero";
@@ -37,6 +38,12 @@ export const moduloConfiguracion: Modulo = {
       ruta: "/configuracion/impresora",
       titulo: "Impresora",
       componente: PantallaImpresora,
+      permiso: "configurar",
+    },
+    {
+      ruta: "/configuracion/copias",
+      titulo: "Copias de seguridad",
+      componente: PantallaCopias,
       permiso: "configurar",
     },
   ],

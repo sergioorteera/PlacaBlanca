@@ -17,6 +17,8 @@ export interface TablaParqueadero {
   impresora_conexion: "ninguna" | "usb" | "red" | "spooler" | "archivo";
   impresora_destino: string;
   minutos_bloqueo: number;
+  /** Carpeta adicional para las copias de seguridad (USB o nube); vacío si no hay. */
+  carpeta_copias: string;
   unica: 1;
 }
 

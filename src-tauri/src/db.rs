@@ -43,6 +43,10 @@ pub const MIGRACIONES: &[(&str, &str)] = &[
         "0007_contabilidad",
         include_str!("../../migrations/0007_contabilidad.sql"),
     ),
+    (
+        "0008_copias",
+        include_str!("../../migrations/0008_copias.sql"),
+    ),
 ];
 
 pub struct Base {
@@ -236,7 +240,7 @@ impl Base {
     }
 }
 
-fn migrar(c: &mut Connection) -> Resultado<()> {
+pub(crate) fn migrar(c: &mut Connection) -> Resultado<()> {
     c.execute_batch(
         "CREATE TABLE IF NOT EXISTS schema_migraciones (
            nombre TEXT PRIMARY KEY,

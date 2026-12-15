@@ -160,6 +160,30 @@ fn auditar(
     Ok(())
 }
 
+/// Auditoría de acciones de la capa nativa que no son de usuarios (copias de seguridad).
+/// Si el usuario no existe (se restauró una copia anterior a él) queda sin autor.
+pub fn auditar_accion(
+    base: &Base,
+    accion: &str,
+    sesion: &Sesion,
+    datos: serde_json::Value,
+) -> Resultado<()> {
+    base.con(|c| {
+        c.execute(
+            "INSERT INTO auditoria (id, fecha, accion, entidad, entidad_id, datos, usuario_id)
+             VALUES (?1, ?2, ?3, 'copias', NULL, ?4, (SELECT id FROM usuarios WHERE id = ?5))",
+            params![
+                nuevo_id(),
+                ahora(),
+                accion,
+                datos.to_string(),
+                sesion.usuario_id
+            ],
+        )?;
+        Ok(())
+    })
+}
+
 fn admins_activos(c: &Connection) -> Resultado<i64> {
     Ok(c.query_row(
         "SELECT count(*) FROM usuarios WHERE rol = 'admin' AND activo = 1",

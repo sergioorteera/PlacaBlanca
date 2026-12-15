@@ -178,6 +178,19 @@ placa con mensualidad vigente no se cobra.
   números con formato y las fechas como fechas de Excel. Rust guarda el archivo en
   Descargas\PlacaBlanca sin sobrescribir (`exportar.rs`) y solo abre archivos de esa carpeta.
 
+## Copias de seguridad
+
+- `src-tauri/src/copias.rs` copia la base con la API de copia en línea de SQLite (no detiene la
+  operación), la deja en modo de un solo archivo, la verifica (`quick_check` y migraciones
+  conocidas) y solo entonces le pone su nombre final. Quedan en `%APPDATA%\co.placablanca.app\copias`.
+- La copia del día se pide al iniciar sesión y al cerrar un turno; Rust no hace nada si la
+  última tiene menos de 20 horas. Se conservan las 30 más recientes.
+- El administrador puede elegir una carpeta adicional (USB o carpeta sincronizada con la nube):
+  cada copia se deja también ahí. Si no está disponible, la copia local igual queda.
+- Restaurar exige administrador, rechaza archivos que no sean copias de PlacaBlanca o que sean de
+  una versión más nueva, guarda antes una copia "antes-de-restaurar", aplica las migraciones que
+  le falten a la copia y cierra la sesión.
+
 ## Escalabilidad
 
 | Necesidad futura                | Cómo la soporta el diseño                                                                  |

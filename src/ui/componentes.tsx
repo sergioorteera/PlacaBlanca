@@ -85,7 +85,7 @@ export function Encabezado({
         <h1 className="text-2xl font-bold">{titulo}</h1>
         {descripcion && <p className="mt-1 text-sm text-slate-500">{descripcion}</p>}
       </div>
-      {children && <div className="flex gap-2">{children}</div>}
+      {children && <div className="flex shrink-0 gap-2">{children}</div>}
     </div>
   );
 }
