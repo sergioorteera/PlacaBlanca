@@ -157,6 +157,28 @@ describe("caja", () => {
     expect(e.suscripcion_id).toBeNull();
   });
 
+  it("no anula recibos de un turno ya cerrado", async () => {
+    const e = await cobrar("ABC123", 60);
+    const a = await buscarAnulable(e.consecutivo_recibo!);
+    await cerrarTurno(cajero, turnoId, 53_000);
+    await expect(buscarAnulable(e.consecutivo_recibo!)).rejects.toThrow(/turno ya cerrado/);
+    // Aunque la búsqueda fuera anterior al cierre, la base lo rechaza.
+    await expect(anular(cajero, a, "Tarde", { usuario: "ana", clave: "clave" })).rejects.toThrow(
+      /turno ya cerrado/,
+    );
+  });
+
+  it("no deja anulada una estadía con su pago todavía válido", async () => {
+    const e = await registrarEntrada(cajero, turnoId, { placa: "ABC123", tipo_vehiculo_id: CARRO });
+    const a = await buscarAnulable(e.consecutivo);
+    // El vehículo sale y paga mientras el administrador escribe su clave.
+    const l = await liquidar(e, new Date(Date.parse(e.entrada_en) + 60 * 60_000).toISOString());
+    await registrarSalida(cajero, turnoId, e, l, { medio_pago_id: EFECTIVO, recibido: null });
+    await expect(anular(cajero, a, "Error", { usuario: "ana", clave: "clave" })).rejects.toThrow(
+      /pago válido/,
+    );
+  });
+
   it("la base no acepta anulaciones sin anular la entidad ni a nombre de otro", () => {
     bp.sesion = admin;
     expect(() =>

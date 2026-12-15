@@ -70,6 +70,17 @@ BEGIN
          AND NOT EXISTS (SELECT 1 FROM estadias WHERE id = NEW.entidad_id AND estado = 'anulada'))
      OR (NEW.entidad = 'suscripcion'
          AND NOT EXISTS (SELECT 1 FROM suscripciones WHERE id = NEW.entidad_id AND estado = 'anulada'));
+  -- Un turno cerrado ya cuadró su caja: lo devuelto después sale como retiro del turno actual.
+  SELECT RAISE(ABORT, 'El recibo es de un turno ya cerrado. Registre la devolución como un retiro de caja')
+  WHERE NEW.entidad = 'pago'
+    AND EXISTS (SELECT 1 FROM pagos p JOIN turnos t ON t.id = p.turno_id
+                WHERE p.id = NEW.entidad_id AND t.estado = 'cerrado');
+  -- No queda una estadía o mensualidad anulada con su pago todavía válido.
+  SELECT RAISE(ABORT, 'Lo que se anula tiene un pago válido. Búsquelo de nuevo y vuelva a intentar')
+  WHERE (NEW.entidad = 'estadia'
+         AND EXISTS (SELECT 1 FROM pagos WHERE estadia_id = NEW.entidad_id AND estado = 'valido'))
+     OR (NEW.entidad = 'suscripcion'
+         AND EXISTS (SELECT 1 FROM pagos WHERE suscripcion_id = NEW.entidad_id AND estado = 'valido'));
 END;
 
 CREATE TRIGGER anulaciones_inmutables

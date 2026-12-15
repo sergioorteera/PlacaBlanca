@@ -58,8 +58,12 @@ export function PantallaTurno() {
   } | null>(null);
 
   const errorArqueo = conArqueo ? validarConteo(conteo) : null;
+  // Con el arqueo vacío no se cierra: un clic de más dejaría el turno cerrado en $ 0. Una caja
+  // realmente vacía se cierra sin arqueo, escribiendo 0.
+  const arqueoVacio = conArqueo && !Object.values(conteo).some((c) => c != null && c > 0);
   const contado = conArqueo ? totalConteoSeguro(conteo) : numeroDe(contadoTexto);
-  const contadoInvalido = contado == null || !Number.isInteger(contado) || contado < 0 || errorArqueo != null;
+  const contadoInvalido =
+    contado == null || !Number.isInteger(contado) || contado < 0 || errorArqueo != null || arqueoVacio;
 
   const cerrar = useMutation({
     mutationFn: async () => {

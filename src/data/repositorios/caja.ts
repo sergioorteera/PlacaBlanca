@@ -88,6 +88,25 @@ export type Anulable =
 
 /** Busca por número de recibo (R000012) o de tiquete (T000034). */
 export async function buscarAnulable(texto: string): Promise<Anulable> {
+  const a = await buscar(texto);
+  if (a.pago_id) {
+    // La base también lo exige al registrar la anulación.
+    const [p] = await consultar(
+      db
+        .selectFrom("pagos as p")
+        .innerJoin("turnos as t", "t.id", "p.turno_id")
+        .select("t.estado")
+        .where("p.id", "=", a.pago_id),
+    );
+    if (p?.estado === "cerrado")
+      throw new Error(
+        `El recibo ${a.consecutivo_recibo ?? ""} es de un turno ya cerrado. Registre la devolución como un retiro de caja`,
+      );
+  }
+  return a;
+}
+
+async function buscar(texto: string): Promise<Anulable> {
   const t = texto.trim().toUpperCase();
   const [pago] = await consultar(
     db

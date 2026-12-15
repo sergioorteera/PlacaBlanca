@@ -146,6 +146,26 @@ impl Base {
         rol: Rol,
         usuario_id: &str,
     ) -> Resultado<Vec<ResultadoSentencia>> {
+        self.transaccion_modo(sentencias, rol, Modo::Escritura(rol), usuario_id)
+    }
+
+    /// Anulación autorizada por un administrador: corre a su nombre y con su rol para la base,
+    /// pero el autorizador solo deja escribir lo que una anulación necesita.
+    pub fn transaccion_anulacion(
+        &self,
+        sentencias: &[Sentencia],
+        admin_id: &str,
+    ) -> Resultado<Vec<ResultadoSentencia>> {
+        self.transaccion_modo(sentencias, Rol::Admin, Modo::Anulacion, admin_id)
+    }
+
+    fn transaccion_modo(
+        &self,
+        sentencias: &[Sentencia],
+        rol: Rol,
+        modo: Modo,
+        usuario_id: &str,
+    ) -> Resultado<Vec<ResultadoSentencia>> {
         let fijar = |u: Option<(String, Rol)>| {
             if let Ok(mut actual) = self.usuario_actual.lock() {
                 *actual = u;
@@ -155,7 +175,7 @@ impl Base {
         // (los comandos son asíncronos) nunca ven el usuario de la otra.
         self.con(|c| {
             fijar(Some((usuario_id.to_owned(), rol)));
-            let resultado = Self::transaccion_en(c, sentencias, rol, usuario_id);
+            let resultado = Self::transaccion_en(c, sentencias, modo, usuario_id);
             fijar(None);
             resultado
         })
@@ -164,7 +184,7 @@ impl Base {
     fn transaccion_en(
         c: &mut Connection,
         sentencias: &[Sentencia],
-        rol: Rol,
+        modo: Modo,
         usuario_id: &str,
     ) -> Resultado<Vec<ResultadoSentencia>> {
         c.execute_batch("BEGIN IMMEDIATE")?;
@@ -173,7 +193,7 @@ impl Base {
                 c.query_row("SELECT coalesce(max(rowid), 0) FROM auditoria", [], |f| {
                     f.get(0)
                 })?;
-            let resultados = con_autorizador(c, Modo::Escritura(rol), |c| {
+            let resultados = con_autorizador(c, modo, |c| {
                 sentencias
                     .iter()
                     .map(|s| ejecutar(c, &s.sql, &s.params))

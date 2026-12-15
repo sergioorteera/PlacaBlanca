@@ -16,7 +16,6 @@ use db::{Base, EstadoBase, ResultadoSentencia, Sentencia};
 use error::{Error, Resultado};
 use impresion::Trabajo;
 use impresion::transporte::ImpresorasDisponibles;
-use permisos::Rol;
 use sesion::{CambiosUsuario, EstadoSesion, NuevoUsuario, Sesion};
 
 struct RutaBase(PathBuf);
@@ -54,7 +53,7 @@ async fn transaccion_autorizada(
 ) -> Resultado<Vec<ResultadoSentencia>> {
     let s = sesion.exigir()?;
     let admin = sesion::autorizar_admin(&base, &s, &usuario, &clave)?;
-    base.transaccion(&sentencias, Rol::Admin, &admin.usuario_id)
+    base.transaccion_anulacion(&sentencias, &admin.usuario_id)
 }
 
 #[tauri::command]

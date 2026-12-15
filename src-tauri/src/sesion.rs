@@ -248,7 +248,7 @@ fn verificar_credenciales(
         )
         .optional()?;
     // Mismo mensaje si el usuario no existe o la clave está mal: no se revela cuál falló.
-    let incorrecto = || Error::Permiso("Usuario o clave incorrectos".into());
+    let incorrecto = || Error::Permiso(CREDENCIALES_INCORRECTAS.into());
     let Some((id, nombre, usuario, hash, rol)) = fila else {
         // Se verifica contra un hash de relleno para tardar lo mismo que con un usuario real
         // y no revelar cuáles usuarios existen.
@@ -288,6 +288,8 @@ pub fn iniciar_sesion(base: &Base, usuario: &str, clave: &str) -> Resultado<Sesi
     })
 }
 
+const CREDENCIALES_INCORRECTAS: &str = "Usuario o clave incorrectos";
+
 /// Un administrador autoriza con su usuario y clave una acción que pidió quien tiene la
 /// sesión (por ejemplo, una anulación en la caja de un cajero). Devuelve al administrador.
 pub fn autorizar_admin(
@@ -306,9 +308,8 @@ pub fn autorizar_admin(
                 serde_json::json!({ "motivo": "no es administrador" }),
                 Some(&solicitante.usuario_id),
             )?;
-            return Err(Error::Permiso(
-                "Se necesitan el usuario y la clave de un administrador".into(),
-            ));
+            // El mismo mensaje que una clave equivocada: no revela si la clave del otro es correcta.
+            return Err(Error::Permiso(CREDENCIALES_INCORRECTAS.into()));
         }
         auditar(
             c,
@@ -587,7 +588,7 @@ mod pruebas {
         let (base, admin) = base_con_admin();
         let cajero = crear_usuario(&base, &admin, nuevo("caja", Rol::Cajero)).unwrap();
         let e = autorizar_admin(&base, &cajero, "caja", "clave123").unwrap_err();
-        assert!(e.to_string().contains("administrador"), "{e}");
+        assert!(e.to_string().contains("incorrectos"), "{e}");
         assert!(autorizar_admin(&base, &cajero, "admin", "mala").is_err());
         let a = autorizar_admin(&base, &cajero, "ADMIN", "clave123").unwrap();
         assert_eq!(a.usuario_id, admin.usuario_id);

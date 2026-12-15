@@ -157,7 +157,11 @@ placa con mensualidad vigente no se cobra.
   comando nativo `transaccion_autorizada` verifica esa clave en Rust (queda en `auditoria`
   como `autorizar` o `autorizacion_fallida`) y ejecuta la transacción con el administrador
   como usuario de la base; el registro en `anulaciones` guarda quién autorizó y quién pidió.
+  Esa clave solo sirve para anular: el autorizador nativo (`Modo::Anulacion`) solo deja
+  cambiar el estado de pagos, estadías y mensualidades y agregar anulaciones y auditoría.
   Anular un recibo de salida anula también la estadía, y lo anulado deja de contar en la caja.
+  Un recibo de un turno ya cerrado no se anula (su caja ya cuadró): la devolución se registra
+  como un retiro del turno actual.
 
 ## Escalabilidad
 
