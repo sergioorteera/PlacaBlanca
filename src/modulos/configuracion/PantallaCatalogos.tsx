@@ -1,6 +1,6 @@
 /** Tipos de vehículo con sus cupos y medios de pago: listas cortas con alta y edición. */
 import { type FormEvent, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   type MedioPagoForm,
   type TipoVehiculoForm,
@@ -12,11 +12,9 @@ import {
   type TipoVehiculo,
   guardarMedioPago,
   guardarTipoVehiculo,
-  listarMediosPago,
-  listarTiposVehiculo,
 } from "@/data/repositorios/catalogos";
 import { useSesion } from "@/modulos/acceso/sesion";
-import { claves } from "@/modulos/parqueadero/consultas";
+import { claves, useMediosPago, useTiposVehiculo } from "@/modulos/parqueadero/consultas";
 import {
   AccionesDialogo,
   Aviso,
@@ -33,14 +31,6 @@ import {
   mensajeError,
   numeroDe,
 } from "@/ui/componentes";
-
-export const clavesCatalogos = {
-  tipos: ["tipos-vehiculo"] as const,
-  medios: ["medios-pago"] as const,
-};
-
-export const useTiposVehiculo = () =>
-  useQuery({ queryKey: clavesCatalogos.tipos, queryFn: listarTiposVehiculo });
 
 // ---------- Tipos de vehículo ----------
 
@@ -94,7 +84,7 @@ function DialogoTipo({ tipo, onCerrar }: { tipo: TipoVehiculo | null; onCerrar: 
   const guardar = useMutation({
     mutationFn: (d: TipoVehiculoForm) => guardarTipoVehiculo(sesion, tipo?.id ?? null, d),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: clavesCatalogos.tipos });
+      qc.invalidateQueries({ queryKey: claves.tipos });
       qc.invalidateQueries({ queryKey: claves.ocupacion });
       onCerrar();
     },
@@ -148,7 +138,7 @@ function DialogoTipo({ tipo, onCerrar }: { tipo: TipoVehiculo | null; onCerrar: 
 // ---------- Medios de pago ----------
 
 export function PantallaMediosPago() {
-  const medios = useQuery({ queryKey: clavesCatalogos.medios, queryFn: listarMediosPago });
+  const medios = useMediosPago();
   const [editando, setEditando] = useState<MedioPago | "nuevo" | null>(null);
 
   return (
@@ -199,7 +189,7 @@ function DialogoMedio({ medio, onCerrar }: { medio: MedioPago | null; onCerrar: 
   const guardar = useMutation({
     mutationFn: (d: MedioPagoForm) => guardarMedioPago(sesion, medio?.id ?? null, d),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: clavesCatalogos.medios });
+      qc.invalidateQueries({ queryKey: claves.medios });
       onCerrar();
     },
   });

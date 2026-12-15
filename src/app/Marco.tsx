@@ -35,7 +35,7 @@ export function Marco() {
                 to={p.ruta}
                 className={enlace}
                 activeProps={{ className: "bg-slate-700" }}
-                activeOptions={{ exact: p.ruta === "/" }}
+                activeOptions={{ exact: true }}
               >
                 {p.titulo}
               </Link>

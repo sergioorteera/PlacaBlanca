@@ -136,6 +136,7 @@ export interface TablaTurnos {
   efectivo_contado: number | null;
   diferencia: number | null;
   estado: "abierto" | "cerrado";
+  consecutivo_cierre: string | null;
 }
 
 export interface TablaPagos {
@@ -150,6 +151,8 @@ export interface TablaPagos {
   medio_pago_id: string;
   estadia_id: string | null;
   suscripcion_id: string | null;
+  /** Efectivo que entregó el cliente, para calcular el cambio. Null si no fue en efectivo. */
+  recibido: number | null;
 }
 
 export interface TablaMovimientosCaja {

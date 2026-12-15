@@ -2,26 +2,14 @@
  * Prueba las migraciones con el SQLite de Node para verificar las reglas que la base
  * hace cumplir, y que el SQL que arma Kysely corre contra el esquema real.
  */
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { compilar, db } from "@/data/base/sql";
 import { filaTarifa, sentenciasNuevaTarifa } from "@/data/repositorios/tarifas";
 import type { TarifaForm } from "@/core/configuracion/esquemas";
+import { baseDePrueba } from "./apoyo/base";
 
-const carpeta = join(__dirname, "..", "migrations");
-
-function baseNueva() {
-  const base = new DatabaseSync(":memory:");
-  base.exec("PRAGMA foreign_keys = ON");
-  for (const archivo of readdirSync(carpeta)
-    .filter((f) => f.endsWith(".sql"))
-    .sort()) {
-    base.exec(readFileSync(join(carpeta, archivo), "utf8"));
-  }
-  return base;
-}
+const baseNueva = () => baseDePrueba().base;
 
 const CARRO = "01a276ff-b801-71ec-8182-86d958b40bbb";
 const EFECTIVO = "01a276ff-b804-7167-ab08-1343b71759ab";
@@ -37,22 +25,17 @@ beforeEach(() => {
   `);
 });
 
-function estadia(id: string, placa: string, estado = "abierta") {
+function estadia(id: string, placa: string, estado = "abierta", valor = 0) {
+  // Toda estadía entra abierta; la salida se registra después (lo exige la base).
   base
     .prepare(
-      `INSERT INTO estadias (id, consecutivo, placa, tipo_vehiculo_id, entrada_en, estado, salida_en, valor)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO estadias (id, consecutivo, placa, tipo_vehiculo_id, entrada_en) VALUES (?, ?, ?, ?, ?)`,
     )
-    .run(
-      id,
-      `T-${id}`,
-      placa,
-      CARRO,
-      T,
-      estado,
-      estado === "cerrada" ? T : null,
-      estado === "cerrada" ? 0 : null,
-    );
+    .run(id, `T-${id}`, placa, CARRO, T);
+  if (estado === "cerrada")
+    base
+      .prepare(`UPDATE estadias SET estado = 'cerrada', salida_en = ?, valor = ? WHERE id = ?`)
+      .run(T, valor, id);
 }
 
 describe("esquema", () => {
@@ -89,22 +72,21 @@ describe("esquema", () => {
   });
 
   it("un pago apunta a una estadía o a una mensualidad, nunca a las dos ni a ninguna", () => {
-    estadia("e1", "ABC123");
+    estadia("e1", "ABC123", "cerrada", 1000);
     const pago = base.prepare(
       `INSERT INTO pagos (id, consecutivo_recibo, fecha, concepto, valor, turno_id, usuario_id, medio_pago_id, estadia_id, suscripcion_id)
        VALUES (?, ?, ?, ?, ?, 't1', 'u1', ?, ?, ?)`,
     );
     expect(() => pago.run("p0", "R0", T, "estadia", 1000, EFECTIVO, null, null)).toThrow(/CHECK/);
-    expect(() => pago.run("p1", "R1", T, "estadia", 1000, EFECTIVO, "e1", null)).not.toThrow();
     expect(() => pago.run("p2", "R2", T, "mensualidad", 1000, EFECTIVO, "e1", null)).toThrow(/CHECK/);
+    expect(() => pago.run("p1", "R1", T, "estadia", 1000, EFECTIVO, "e1", null)).not.toThrow();
   });
 
   it("rechaza valores negativos", () => {
-    estadia("e1", "ABC123");
     expect(() =>
       base.exec(
-        `INSERT INTO pagos (id, consecutivo_recibo, fecha, concepto, valor, turno_id, usuario_id, medio_pago_id, estadia_id)
-         VALUES ('p1', 'R1', '${T}', 'estadia', -1, 't1', 'u1', '${EFECTIVO}', 'e1')`,
+        `INSERT INTO gastos (id, fecha, descripcion, valor, categoria_id, medio_pago_id, usuario_id)
+         VALUES ('g1', '${T}', 'x', -1, '01a276ff-b80b-751f-9c8d-19b97772e651', '${EFECTIVO}', 'u1')`,
       ),
     ).toThrow(/CHECK/);
   });
@@ -118,7 +100,7 @@ describe("esquema", () => {
   it("calcula ocupación y resultado mensual en las vistas", () => {
     base.exec("UPDATE tipos_vehiculo SET cupos = 10 WHERE nombre = 'Carro'");
     estadia("e1", "ABC123");
-    estadia("e2", "DEF456", "cerrada");
+    estadia("e2", "DEF456", "cerrada", 5000);
     const carro = base.prepare("SELECT * FROM v_ocupacion WHERE nombre = 'Carro'").get() as {
       ocupados: number;
       disponibles: number;

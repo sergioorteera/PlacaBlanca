@@ -4,6 +4,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { enEscritorio, nativo } from "@/data/plataforma/nativo";
+import { listarMediosPago, listarTiposVehiculo } from "@/data/repositorios/catalogos";
 import { obtenerOcupacion, obtenerParqueadero } from "@/data/repositorios/parqueadero";
 
 export const claves = {
@@ -11,7 +12,15 @@ export const claves = {
   ocupacion: ["ocupacion"] as const,
   estadoBase: ["estado-base"] as const,
   impresoras: ["impresoras"] as const,
+  tipos: ["tipos-vehiculo"] as const,
+  medios: ["medios-pago"] as const,
 };
+
+export const useTiposVehiculo = () =>
+  useQuery({ queryKey: claves.tipos, queryFn: listarTiposVehiculo, enabled: enEscritorio() });
+
+export const useMediosPago = () =>
+  useQuery({ queryKey: claves.medios, queryFn: listarMediosPago, enabled: enEscritorio() });
 
 export const useParqueadero = () =>
   useQuery({ queryKey: claves.parqueadero, queryFn: obtenerParqueadero, enabled: enEscritorio() });
