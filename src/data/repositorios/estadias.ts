@@ -95,14 +95,18 @@ export async function tarifaVigente(tipoVehiculoId: string, fecha: string) {
   return t ?? null;
 }
 
-/** Mensualidad vigente de la placa en la fecha, si tiene. */
-export async function mensualidadVigente(placa: string, fecha: string) {
+/**
+ * Mensualidad vigente de la placa en la fecha, si tiene. Solo cuenta si es del mismo tipo de
+ * vehículo: una placa de moto con mensualidad no entra gratis registrada como carro.
+ */
+export async function mensualidadVigente(placa: string, tipoVehiculoId: string, fecha: string) {
   const [s] = await consultar(
     db
       .selectFrom("suscripciones as s")
       .innerJoin("vehiculos as v", "v.id", "s.vehiculo_id")
       .select(["s.id", "s.fin"])
       .where("v.placa", "=", placa)
+      .where("v.tipo_vehiculo_id", "=", tipoVehiculoId)
       .where("s.estado", "=", "vigente")
       .where("s.inicio", "<=", fecha)
       .where("s.fin", ">", fecha)
@@ -140,7 +144,7 @@ export async function registrarEntrada(sesion: Sesion | null, turnoId: string, e
   const ahora = ahoraIso();
   const [tarifa, mensualidad] = await Promise.all([
     tarifaVigente(entrada.tipo_vehiculo_id, ahora),
-    mensualidadVigente(entrada.placa, ahora),
+    mensualidadVigente(entrada.placa, entrada.tipo_vehiculo_id, ahora),
   ]);
   const sentencias = [
     db
@@ -199,7 +203,7 @@ export async function liquidar(e: Estadia, salidaEn = ahoraIso()): Promise<Liqui
   const [tarifaEntrada, tarifaSalida, mensualidad] = await Promise.all([
     e.tarifa_id ? consultar(db.selectFrom("tarifas").selectAll().where("id", "=", e.tarifa_id)) : [],
     e.tarifa_id ? null : tarifaVigente(e.tipo_vehiculo_id, salidaEn),
-    mensualidadVigente(e.placa, salidaEn),
+    mensualidadVigente(e.placa, e.tipo_vehiculo_id, salidaEn),
   ]);
   const tarifa = tarifaEntrada[0] ?? tarifaSalida ?? null;
   const detalle = calcularCobro({

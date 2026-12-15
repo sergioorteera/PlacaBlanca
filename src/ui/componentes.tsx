@@ -116,13 +116,15 @@ export function Insignia({
   tono = "gris",
   children,
 }: {
-  tono?: "verde" | "gris" | "azul";
+  tono?: "verde" | "gris" | "azul" | "ambar" | "rojo";
   children: ReactNode;
 }) {
   const estilos = {
     verde: "bg-green-100 text-green-800",
     gris: "bg-slate-100 text-slate-600",
     azul: "bg-blue-100 text-blue-800",
+    ambar: "bg-amber-100 text-amber-900",
+    rojo: "bg-red-100 text-red-800",
   }[tono];
   return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${estilos}`}>{children}</span>;
 }

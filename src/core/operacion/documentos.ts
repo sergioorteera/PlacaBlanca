@@ -170,3 +170,59 @@ export function plantillaCierre(p: DatosParqueadero, ancho: AnchoPapel, c: Datos
     { tipo: "corte" },
   ];
 }
+
+export interface DatosReciboMensualidad {
+  consecutivo_recibo: string;
+  cliente: string;
+  documento: string;
+  placa: string;
+  tipo_vehiculo: string;
+  plan: string;
+  desde: string;
+  hasta: string;
+  total: number;
+  medio_pago: string;
+  recibido: number | null;
+  cajero: string;
+  esCopia?: boolean;
+}
+
+/** Recibo de venta o renovación de una mensualidad. `desde` y `hasta` ya vienen formateados. */
+export function plantillaReciboMensualidad(
+  p: DatosParqueadero,
+  ancho: AnchoPapel,
+  r: DatosReciboMensualidad,
+): Linea[] {
+  const cols = columnas(ancho);
+  const fila = (a: string, b: string): Linea => ({ tipo: "texto", texto: dosColumnas(a, b, cols) });
+  const lineas: Linea[] = [
+    ...encabezado(p, ancho),
+    ...titulo(`RECIBO ${r.consecutivo_recibo}`, r.esCopia),
+    { tipo: "texto", texto: "MENSUALIDAD", negrita: true, ...centro },
+    ...parrafo(`Cliente: ${r.cliente}`, ancho),
+  ];
+  if (r.documento) lineas.push(fila("Documento", r.documento));
+  lineas.push(
+    { tipo: "texto", texto: r.placa, negrita: true, tamano: 2, ...centro },
+    fila("Vehículo", r.tipo_vehiculo),
+    ...parrafo(`Plan: ${r.plan}`, ancho),
+    fila("Desde", r.desde),
+    fila("Hasta", r.hasta),
+    separador(cols),
+    {
+      tipo: "texto",
+      texto: dosColumnas("TOTAL", formatearPesos(r.total), columnas(ancho, 2)),
+      negrita: true,
+      tamano: 2,
+    },
+    fila("Medio de pago", r.medio_pago),
+  );
+  if (r.recibido != null) {
+    lineas.push(
+      fila("Recibido", formatearPesos(r.recibido)),
+      fila("Cambio", formatearPesos(r.recibido - r.total)),
+    );
+  }
+  lineas.push(fila("Atendió", r.cajero), separador(cols), ...pie(p, ancho));
+  return lineas;
+}

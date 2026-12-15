@@ -39,12 +39,14 @@ jobs:
       - name: cargo fmt
         working-directory: src-tauri
         run: cargo fmt --check
+      # --locked: si Cargo.lock no coincide con Cargo.toml el CI falla, en lugar de que
+      # cada equipo lo regenere al compilar y quede como cambio pendiente en git.
       - name: cargo clippy
         working-directory: src-tauri
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --locked --all-targets -- -D warnings
       - name: cargo test
         working-directory: src-tauri
-        run: cargo test
+        run: cargo test --locked
 
   instalador-windows:
     name: Instalador de Windows
@@ -62,7 +64,7 @@ jobs:
       - run: npm ci
       - name: cargo test (Windows)
         working-directory: src-tauri
-        run: cargo test
+        run: cargo test --locked
       - name: Construir instalador
         run: npx tauri build
       - uses: actions/upload-artifact@v4

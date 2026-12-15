@@ -132,6 +132,15 @@ bloque de 24 horas, cobro mínimo y redondeo hacia arriba. Devuelve el total y u
 líneas que se guarda en `estadias.detalle_cobro` y se imprime en el recibo. La tarifa que se
 aplica es la vigente cuando el vehículo entró.
 
+## Mensualidades
+
+Una mensualidad cubre desde las 00:00 del día de inicio hasta las 00:00 del día siguiente al
+último (`core/mensualidades/vigencia.ts`). Renovar antes de que venza encadena el periodo al
+final del vigente, así no se pierden días. La base exige que la suscripción tenga el valor y
+los días de su plan, que el plan sea del tipo del vehículo, que no se cruce con otra del mismo
+vehículo y que su pago sea uno solo y por su valor. Al registrar la entrada o la salida de una
+placa con mensualidad vigente no se cobra.
+
 ## Escalabilidad
 
 | Necesidad futura                | Cómo la soporta el diseño                                                                  |
