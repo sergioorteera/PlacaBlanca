@@ -7,9 +7,11 @@ import { formatearFechaHora } from "@/core/fechas";
 import { puede } from "@/core/permisos";
 import { enEscritorio } from "@/data/plataforma/nativo";
 import { listarMovimientos, registrarMovimiento } from "@/data/repositorios/caja";
+import { listarGastosTurno, registrarGasto } from "@/data/repositorios/gastos";
 import { type Turno, cerrarTurno, resumenTurno } from "@/data/repositorios/turnos";
 import { useSesion } from "@/modulos/acceso/sesion";
-import { useParqueadero } from "@/modulos/parqueadero/consultas";
+import { useCategorias } from "@/modulos/contabilidad/consultas";
+import { useMediosPago, useParqueadero } from "@/modulos/parqueadero/consultas";
 import {
   AccionesDialogo,
   Aviso,
@@ -253,23 +255,68 @@ export function PantallaTurno() {
   );
 }
 
-/** Retiros (por ejemplo, llevar efectivo a la caja fuerte) e ingresos (sencillo) del turno. */
+/**
+ * Retiros (por ejemplo, llevar efectivo a la caja fuerte), ingresos (sencillo) y gastos pagados
+ * con el efectivo del cajón. Los tres cambian el efectivo esperado del turno.
+ */
 function MovimientosCaja({ turno }: { turno: Turno }) {
   const sesion = useSesion();
   const refrescar = useRefrescarOperacion();
+  const categorias = useCategorias();
+  const medios = useMediosPago();
   const movimientos = useQuery({
     queryKey: ["movimientos", turno.id],
-    queryFn: () => listarMovimientos(turno.id),
+    queryFn: async () => {
+      const [m, g] = await Promise.all([listarMovimientos(turno.id), listarGastosTurno(turno.id)]);
+      return [
+        ...m.map((x) => ({
+          id: x.id,
+          fecha: x.fecha,
+          tipo: x.tipo,
+          texto: x.motivo,
+          valor: x.tipo === "retiro" ? -x.valor : x.valor,
+          anulado: false,
+        })),
+        ...g.map((x) => ({
+          id: x.id,
+          fecha: x.fecha,
+          tipo: "gasto" as const,
+          texto: `${x.descripcion} (${x.categoria})`,
+          valor: -x.valor,
+          anulado: x.estado === "anulado",
+        })),
+      ].sort((x, y) => y.fecha.localeCompare(x.fecha));
+    },
     enabled: enEscritorio(),
   });
-  const [tipo, setTipo] = useState<"retiro" | "ingreso">("retiro");
+  const [tipo, setTipo] = useState<"retiro" | "ingreso" | "gasto">("retiro");
   const [valorTexto, setValorTexto] = useState("");
   const [motivo, setMotivo] = useState("");
+  const [categoriaId, setCategoriaId] = useState("");
   const valor = numeroDe(valorTexto);
-  const valido = valor != null && Number.isInteger(valor) && valor > 0 && motivo.trim().length > 0;
+  const efectivo = (medios.data ?? []).find((m) => m.es_efectivo && m.activo);
+  const valido =
+    valor != null &&
+    Number.isInteger(valor) &&
+    valor > 0 &&
+    motivo.trim().length > 0 &&
+    (tipo !== "gasto" || (categoriaId !== "" && efectivo != null));
 
   const registrar = useMutation({
-    mutationFn: () => registrarMovimiento(sesion, turno.id, { tipo, valor: valor ?? 0, motivo }),
+    mutationFn: async (): Promise<unknown> =>
+      tipo === "gasto"
+        ? registrarGasto(
+            sesion,
+            {
+              descripcion: motivo,
+              valor: valor ?? 0,
+              categoria_id: categoriaId,
+              medio_pago_id: efectivo?.id ?? "",
+              soporte: "",
+            },
+            { turnoId: turno.id },
+          )
+        : registrarMovimiento(sesion, turno.id, { tipo, valor: valor ?? 0, motivo }),
     onSuccess: () => {
       setValorTexto("");
       setMotivo("");
@@ -279,7 +326,7 @@ function MovimientosCaja({ turno }: { turno: Turno }) {
   });
 
   return (
-    <Tarjeta titulo="Retiros e ingresos de efectivo">
+    <Tarjeta titulo="Retiros, ingresos y gastos de efectivo">
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(e) => {
@@ -290,12 +337,30 @@ function MovimientosCaja({ turno }: { turno: Turno }) {
         <select
           className="rounded border border-slate-300 px-2 py-2 text-sm"
           value={tipo}
-          onChange={(e) => setTipo(e.target.value as "retiro" | "ingreso")}
+          onChange={(e) => setTipo(e.target.value as "retiro" | "ingreso" | "gasto")}
           aria-label="Tipo de movimiento"
         >
           <option value="retiro">Retiro</option>
           <option value="ingreso">Ingreso</option>
+          <option value="gasto">Gasto</option>
         </select>
+        {tipo === "gasto" && (
+          <select
+            className="rounded border border-slate-300 px-2 py-2 text-sm"
+            value={categoriaId}
+            onChange={(e) => setCategoriaId(e.target.value)}
+            aria-label="Categoría del gasto"
+          >
+            <option value="">Categoría…</option>
+            {(categorias.data ?? [])
+              .filter((c) => c.activo)
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                </option>
+              ))}
+          </select>
+        )}
         <input
           className="w-36 rounded border border-slate-300 px-3 py-2 text-sm"
           type="number"
@@ -307,7 +372,9 @@ function MovimientosCaja({ turno }: { turno: Turno }) {
         />
         <input
           className="min-w-48 flex-1 rounded border border-slate-300 px-3 py-2 text-sm"
-          placeholder="Motivo (ej. a caja fuerte, sencillo)"
+          placeholder={
+            tipo === "gasto" ? "Qué se pagó (ej. bolsas de basura)" : "Motivo (ej. a caja fuerte, sencillo)"
+          }
           value={motivo}
           maxLength={120}
           onChange={(e) => setMotivo(e.target.value)}
@@ -316,18 +383,24 @@ function MovimientosCaja({ turno }: { turno: Turno }) {
           Registrar
         </Boton>
       </form>
+      {tipo === "gasto" && !efectivo && medios.data && (
+        <Aviso tipo="error">No hay un medio de pago en efectivo activo. El administrador debe crearlo.</Aviso>
+      )}
       {registrar.error && <Aviso tipo="error">{mensajeError(registrar.error)}</Aviso>}
       {movimientos.data && movimientos.data.length > 0 && (
         <ul className="mt-3 divide-y divide-slate-100 text-sm">
           {movimientos.data.map((m) => (
-            <li key={m.id} className="flex justify-between py-1.5">
+            <li
+              key={m.id}
+              className={`flex justify-between py-1.5 ${m.anulado ? "text-slate-400 line-through" : ""}`}
+            >
               <span>
-                <span className={m.tipo === "retiro" ? "text-red-700" : "text-green-800"}>
-                  {m.tipo === "retiro" ? "Retiro" : "Ingreso"}
+                <span className={m.tipo === "ingreso" ? "text-green-800" : "text-red-700"}>
+                  {{ retiro: "Retiro", ingreso: "Ingreso", gasto: "Gasto" }[m.tipo]}
                 </span>{" "}
-                · {m.motivo} <span className="text-slate-500">· {formatearFechaHora(m.fecha)}</span>
+                · {m.texto} <span className="text-slate-500">· {formatearFechaHora(m.fecha)}</span>
               </span>
-              <span>{formatearPesos(m.tipo === "retiro" ? -m.valor : m.valor)}</span>
+              <span className="whitespace-nowrap">{formatearPesos(m.valor)}</span>
             </li>
           ))}
         </ul>

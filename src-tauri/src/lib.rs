@@ -3,6 +3,7 @@
 
 mod db;
 mod error;
+mod exportar;
 mod impresion;
 mod permisos;
 mod sesion;
@@ -16,6 +17,7 @@ use db::{Base, EstadoBase, ResultadoSentencia, Sentencia};
 use error::{Error, Resultado};
 use impresion::Trabajo;
 use impresion::transporte::ImpresorasDisponibles;
+use permisos::Rol;
 use sesion::{CambiosUsuario, EstadoSesion, NuevoUsuario, Sesion};
 
 struct RutaBase(PathBuf);
@@ -54,6 +56,53 @@ async fn transaccion_autorizada(
     let s = sesion.exigir()?;
     let admin = sesion::autorizar_admin(&base, &s, &usuario, &clave)?;
     base.transaccion_anulacion(&sentencias, &admin.usuario_id)
+}
+
+/// Carpeta de los archivos exportados: Descargas\PlacaBlanca.
+fn carpeta_exportaciones(app: &tauri::AppHandle) -> Resultado<PathBuf> {
+    let descargas = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().document_dir())
+        .or_else(|_| app.path().home_dir())
+        .map_err(|e| Error::Otro(format!("No se encontró la carpeta de descargas: {e}")))?;
+    Ok(descargas.join("PlacaBlanca"))
+}
+
+/// Guarda un archivo exportado (Excel de contabilidad, solo administrador) y devuelve su ruta.
+#[tauri::command]
+async fn guardar_exportacion(
+    app: tauri::AppHandle,
+    sesion: State<'_, EstadoSesion>,
+    nombre: String,
+    contenido: Vec<u8>,
+) -> Resultado<String> {
+    let s = sesion.exigir()?;
+    if s.rol != Rol::Admin {
+        return Err(Error::Permiso(permisos::SOLO_ADMIN_MSG.into()));
+    }
+    let ruta = exportar::guardar(&carpeta_exportaciones(&app)?, &nombre, &contenido)?;
+    Ok(ruta.display().to_string())
+}
+
+/// Abre con el programa del sistema (Excel) un archivo que la aplicación exportó.
+#[tauri::command]
+async fn abrir_exportacion(
+    app: tauri::AppHandle,
+    sesion: State<'_, EstadoSesion>,
+    ruta: String,
+) -> Resultado<()> {
+    sesion.exigir()?;
+    let ruta = exportar::ruta_exportada(&carpeta_exportaciones(&app)?, &ruta)?;
+    use tauri_plugin_opener::OpenerExt;
+    let texto = ruta.display().to_string();
+    app.opener()
+        .open_path(texto.clone(), None::<&str>)
+        .map_err(|_| {
+            Error::Otro(format!(
+                "No se pudo abrir el archivo. Revise que el equipo tenga Excel u otro programa de hojas de cálculo, o ábralo desde {texto}"
+            ))
+        })
 }
 
 #[tauri::command]
@@ -161,6 +210,7 @@ async fn listar_impresoras() -> Resultado<ImpresorasDisponibles> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             // En Windows queda en %APPDATA%\co.placablanca.app, no en el escritorio.
             let carpeta = app
@@ -177,6 +227,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             consultar,
             transaccion,
+            guardar_exportacion,
+            abrir_exportacion,
             transaccion_autorizada,
             estado_base,
             imprimir,

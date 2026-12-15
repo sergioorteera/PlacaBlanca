@@ -61,6 +61,10 @@ export const nativo = {
   transaccionAutorizada: (sentencias: SentenciaSql[], usuario: string, clave: string) =>
     invoke<ResultadoSentencia[]>("transaccion_autorizada", { sentencias, usuario, clave }),
   estadoBase: () => invoke<EstadoBase>("estado_base"),
+  /** Guarda en Descargas\\PlacaBlanca (sin sobrescribir) y devuelve la ruta final. */
+  guardarExportacion: (nombre: string, contenido: Uint8Array) =>
+    invoke<string>("guardar_exportacion", { nombre, contenido: Array.from(contenido) }),
+  abrirExportacion: (ruta: string) => invoke<void>("abrir_exportacion", { ruta }),
   imprimir: (trabajo: TrabajoImpresion) => invoke<number>("imprimir", { trabajo }),
   listarImpresoras: () => invoke<ImpresorasDisponibles>("listar_impresoras"),
 

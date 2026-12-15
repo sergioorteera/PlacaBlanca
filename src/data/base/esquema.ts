@@ -170,7 +170,7 @@ export interface TablaMovimientosCaja {
 
 export interface TablaAnulaciones {
   id: string;
-  entidad: "pago" | "estadia" | "suscripcion";
+  entidad: "pago" | "estadia" | "suscripcion" | "gasto";
   entidad_id: string;
   motivo: string;
   fecha: string;
@@ -194,7 +194,9 @@ export interface TablaGastos {
   categoria_id: string;
   medio_pago_id: string;
   usuario_id: string;
+  /** Si se pagó con el efectivo del cajón: resta del esperado de ese turno. */
   turno_id: string | null;
+  estado: "valido" | "anulado";
 }
 
 export interface TablaImpresiones {
@@ -245,4 +247,36 @@ export interface BaseDatos {
   impresiones: TablaImpresiones;
   auditoria: TablaAuditoria;
   v_ocupacion: VistaOcupacion;
+  v_ingresos: VistaIngresos;
+  v_egresos: VistaEgresos;
+}
+
+/** Pagos válidos: la única fuente de los ingresos en los reportes. */
+export interface VistaIngresos {
+  id: string;
+  fecha: string;
+  mes: string;
+  concepto: "estadia" | "mensualidad";
+  valor: number;
+  medio_pago_id: string;
+  medio_pago: string;
+  es_efectivo: Bool;
+  turno_id: string;
+  usuario_id: string;
+  estadia_id: string | null;
+  suscripcion_id: string | null;
+}
+
+/** Gastos válidos: la única fuente de los egresos en los reportes. */
+export interface VistaEgresos {
+  id: string;
+  fecha: string;
+  mes: string;
+  descripcion: string;
+  valor: number;
+  categoria_id: string;
+  categoria: string;
+  medio_pago_id: string;
+  turno_id: string | null;
+  usuario_id: string;
 }

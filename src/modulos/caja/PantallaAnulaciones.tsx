@@ -24,7 +24,12 @@ import {
 } from "@/ui/componentes";
 
 const claveAnulaciones = ["anulaciones"] as const;
-const NOMBRE_ENTIDAD = { pago: "Pago", estadia: "Tiquete", suscripcion: "Mensualidad" } as const;
+const NOMBRE_ENTIDAD = {
+  pago: "Pago",
+  estadia: "Tiquete",
+  suscripcion: "Mensualidad",
+  gasto: "Gasto",
+} as const;
 
 export function PantallaAnulaciones() {
   const sesion = useSesion();

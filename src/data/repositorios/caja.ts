@@ -238,6 +238,7 @@ export function listarAnulaciones(limite = 200) {
         j.on("a.entidad", "=", "suscripcion").onRef("su.id", "=", "a.entidad_id"),
       )
       .leftJoin("vehiculos as v", "v.id", "su.vehiculo_id")
+      .leftJoin("gastos as g", (j) => j.on("a.entidad", "=", "gasto").onRef("g.id", "=", "a.entidad_id"))
       .select([
         "a.id",
         "a.entidad",
@@ -245,8 +246,10 @@ export function listarAnulaciones(limite = 200) {
         "a.fecha",
         "ad.nombre as administrador",
         "so.nombre as solicitante",
-        sql<string>`coalesce(p.consecutivo_recibo, e.consecutivo, v.placa, '')`.as("documento"),
-        sql<number | null>`coalesce(p.valor, e.valor, su.valor)`.as("valor"),
+        sql<string>`coalesce(p.consecutivo_recibo, e.consecutivo, v.placa, g.descripcion, '')`.as(
+          "documento",
+        ),
+        sql<number | null>`coalesce(p.valor, e.valor, su.valor, g.valor)`.as("valor"),
         sql<string | null>`coalesce(e.placa, v.placa)`.as("placa"),
       ])
       .orderBy("a.fecha", "desc")
