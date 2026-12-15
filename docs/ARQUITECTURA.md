@@ -163,6 +163,21 @@ placa con mensualidad vigente no se cobra.
   Un recibo de un turno ya cerrado no se anula (su caja ya cuadró): la devolución se registra
   como un retiro del turno actual.
 
+## Contabilidad y reportes
+
+- **Gastos**: se anulan, no se borran. Uno pagado con el efectivo del cajón lo registra el
+  cajero en Turno y cierre: lleva el turno y resta del efectivo esperado (la base lo verifica al
+  cerrar). Los demás (banco, Nequi, caja fuerte) los registra el administrador con la fecha en
+  que se pagaron. Las categorías se desactivan, no se borran.
+- **Una sola fuente**: los reportes salen de las vistas `v_ingresos` (pagos válidos) y
+  `v_egresos` (gastos válidos). La base agrupa por día y dimensión y
+  `core/contabilidad/reporte.ts` arma los desgloses; la pantalla y el Excel usan el mismo objeto.
+- **Excel**: `core/exportar/xlsx.ts` escribe el .xlsx (Office Open XML comprimido con `fflate`).
+  No se usa SheetJS porque ya no publica en npm y la versión que queda allí tiene
+  vulnerabilidades sin corregir. Los textos van como texto (nunca como fórmula), los pesos como
+  números con formato y las fechas como fechas de Excel. Rust guarda el archivo en
+  Descargas\PlacaBlanca sin sobrescribir (`exportar.rs`) y solo abre archivos de esa carpeta.
+
 ## Escalabilidad
 
 | Necesidad futura                | Cómo la soporta el diseño                                                                  |

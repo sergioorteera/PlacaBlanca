@@ -39,6 +39,10 @@ pub const MIGRACIONES: &[(&str, &str)] = &[
         include_str!("../../migrations/0005_mensualidades.sql"),
     ),
     ("0006_caja", include_str!("../../migrations/0006_caja.sql")),
+    (
+        "0007_contabilidad",
+        include_str!("../../migrations/0007_contabilidad.sql"),
+    ),
 ];
 
 pub struct Base {

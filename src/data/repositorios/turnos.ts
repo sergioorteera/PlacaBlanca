@@ -63,6 +63,7 @@ function efectivoEsperadoSql(turnoId: string) {
                   WHERE p.turno_id = t.id AND p.estado = 'valido' AND m.es_efectivo = 1), 0)
       + coalesce((SELECT sum(CASE mc.tipo WHEN 'ingreso' THEN mc.valor ELSE -mc.valor END)
                   FROM movimientos_caja mc WHERE mc.turno_id = t.id), 0)
+      - coalesce((SELECT sum(g.valor) FROM gastos g WHERE g.turno_id = t.id AND g.estado = 'valido'), 0)
     FROM turnos t WHERE t.id = ${turnoId}
   )`;
 }
