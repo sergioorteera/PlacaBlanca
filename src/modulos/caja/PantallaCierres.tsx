@@ -19,6 +19,8 @@ import {
   Celda,
   Dialogo,
   Encabezado,
+  FilaVacia,
+  Guia,
   Insignia,
   Tabla,
   mensajeError,
@@ -67,11 +69,16 @@ export function PantallaCierres() {
   const faltante = (turnos.data ?? []).reduce((s, t) => s + Math.min(0, t.diferencia ?? 0), 0);
 
   return (
-    <div className="max-w-6xl">
+    <div className="mx-auto max-w-6xl">
       <Encabezado
         titulo="Cierres de caja"
         descripcion={`Turnos de todos los cajeros. Faltantes acumulados en la lista: ${formatearPesos(-faltante)}.`}
       />
+      <Guia>
+        Aquí ve los turnos de todos los cajeros: cuánto se recaudó, cuánto efectivo debía haber y cuánto
+        contaron. Una diferencia negativa es un faltante. Si un cajero se fue sin cerrar su turno, ciérrelo
+        con Cerrar e indique el efectivo que encontró en el cajón.
+      </Guia>
       {(turnos.error ?? reimprimir.error) && (
         <Aviso tipo="error">{mensajeError(turnos.error ?? reimprimir.error)}</Aviso>
       )}
@@ -119,9 +126,9 @@ export function PantallaCierres() {
           </tr>
         ))}
         {turnos.data?.length === 0 && (
-          <tr>
-            <Celda className="text-slate-500">Aún no hay turnos.</Celda>
-          </tr>
+          <FilaVacia>
+            Aún no hay turnos. Aparecen aquí cuando un cajero abre el suyo en Entradas y salidas.
+          </FilaVacia>
         )}
       </Tabla>
       <div className="mt-6 max-w-md">

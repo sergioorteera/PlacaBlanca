@@ -7,7 +7,7 @@ import { useCerrarSesion, useSesion } from "@/modulos/acceso/sesion";
 import { useAhora, useTurnoAbierto } from "@/modulos/operacion/consultas";
 import { pedirFoco } from "@/modulos/operacion/foco";
 import { useParqueadero } from "@/modulos/parqueadero/consultas";
-import { Tecla } from "@/ui/componentes";
+import { Tecla, useGuias } from "@/ui/componentes";
 import { MODULOS } from "./modulos";
 
 /** Estructura fija de la ventana: menú lateral según el rol, barra de estado y área de trabajo. */
@@ -83,6 +83,7 @@ function MenuLateral({ ruta }: { ruta: string }) {
   const cerrar = useCerrarSesion();
   const navegar = useNavigate();
   const [cambiandoClave, setCambiandoClave] = useState(false);
+  const guias = useGuias();
   const modulos = MODULOS.map((m) => ({
     ...m,
     pantallas: m.pantallas.filter((p) => !p.permiso || puede(sesion, p.permiso)),
@@ -144,7 +145,24 @@ function MenuLateral({ ruta }: { ruta: string }) {
         <div className="border-t border-slate-700 px-5 py-4 text-sm">
           <div className="font-semibold">{sesion.nombre}</div>
           <div className="text-xs text-slate-400">{NOMBRE_ROL[sesion.rol]}</div>
-          <div className="mt-3 flex gap-4 text-[0.8125rem]">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={guias.visibles}
+            onClick={guias.alternar}
+            className="mt-3 flex w-full items-center justify-between rounded-md py-1 text-[0.8125rem] text-slate-300 hover:text-white"
+          >
+            Guías de uso
+            <span
+              aria-hidden
+              className={`relative h-4 w-7 rounded-full transition-colors ${guias.visibles ? "bg-placa" : "bg-slate-600"}`}
+            >
+              <span
+                className={`absolute top-0.5 h-3 w-3 rounded-full bg-slate-900 transition-[left] ${guias.visibles ? "left-3.5" : "left-0.5"}`}
+              />
+            </span>
+          </button>
+          <div className="mt-2 flex gap-4 text-[0.8125rem]">
             <button className="text-slate-300 hover:text-white" onClick={() => setCambiandoClave(true)}>
               Cambiar clave
             </button>

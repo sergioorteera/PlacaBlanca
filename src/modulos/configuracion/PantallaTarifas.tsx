@@ -21,6 +21,7 @@ import {
   Dialogo,
   Encabezado,
   EntradaHora,
+  Guia,
   Insignia,
   Tarjeta,
   claseEntrada,
@@ -38,11 +39,16 @@ export function PantallaTarifas() {
   const [historial, setHistorial] = useState<string | null>(null);
 
   return (
-    <div className="max-w-4xl">
+    <div className="mx-auto max-w-4xl">
       <Encabezado
         titulo="Tarifas"
-        descripcion="Cambiar un precio crea una tarifa nueva; los cobros anteriores conservan la suya"
+        descripcion="Cuánto se cobra a cada tipo de vehículo por el tiempo que estuvo dentro."
       />
+      <Guia>
+        Cada tipo de vehículo tiene una tarifa con la que se calcula el cobro al dar salida. Si un tipo no
+        tiene tarifa, sus vehículos pueden entrar pero no se les puede cobrar. Use Cambiar tarifa para subir o
+        bajar precios: la tarifa anterior se guarda y los cobros ya hechos no cambian.
+      </Guia>
       {tarifas.error && <Aviso tipo="error">{mensajeError(tarifas.error)}</Aviso>}
       {tipos.data
         ?.filter((t) => t.activo)
@@ -185,7 +191,16 @@ function DialogoTarifa({
   return (
     <Dialogo titulo={`Tarifa para ${tipo.nombre}`} abierto onCerrar={onCerrar}>
       <form onSubmit={enviar}>
-        <Campo etiqueta="Modalidad">
+        <Campo
+          etiqueta="Modalidad"
+          ayuda={
+            b.modalidad === "minuto"
+              ? "Se cobra cada minuto que el vehículo estuvo dentro."
+              : b.modalidad === "hora_fraccion"
+                ? "Se cobra la primera hora completa y después cada fracción de tiempo que empiece."
+                : "Un valor fijo por cada bloque de 12 o 24 horas, como una tarifa por día."
+          }
+        >
           <select
             className={claseEntrada}
             value={b.modalidad}
@@ -209,7 +224,11 @@ function DialogoTarifa({
             <Campo etiqueta="Primera hora" error={errores.valor_hora}>
               <EntradaPesos {...pesos("valor_hora")} autoFocus />
             </Campo>
-            <Campo etiqueta="Fracción (min)" error={errores.minutos_fraccion}>
+            <Campo
+              etiqueta="Fracción (min)"
+              error={errores.minutos_fraccion}
+              ayuda="Después de la primera hora, cada cuántos minutos se cobra otra fracción."
+            >
               <EntradaEntero
                 max={60}
                 sufijo="min"
@@ -241,7 +260,11 @@ function DialogoTarifa({
         )}
 
         <div className="grid grid-cols-3 gap-3">
-          <Campo etiqueta="Minutos de gracia" error={errores.minutos_gracia}>
+          <Campo
+            etiqueta="Minutos de gracia"
+            error={errores.minutos_gracia}
+            ayuda="Si sale antes de estos minutos no paga."
+          >
             <EntradaEntero
               max={60}
               sufijo="min"
@@ -249,10 +272,18 @@ function DialogoTarifa({
               onCambio={(n) => poner("minutos_gracia", n ?? 0)}
             />
           </Campo>
-          <Campo etiqueta="Cobro mínimo" error={errores.cobro_minimo}>
+          <Campo
+            etiqueta="Cobro mínimo"
+            error={errores.cobro_minimo}
+            ayuda="Lo menos que paga quien pasa la gracia."
+          >
             <EntradaPesos {...pesos("cobro_minimo")} />
           </Campo>
-          <Campo etiqueta="Tope por día" error={errores.tope_dia}>
+          <Campo
+            etiqueta="Tope por día"
+            error={errores.tope_dia}
+            ayuda="Lo máximo por cada 24 horas. Vacío: sin tope."
+          >
             <EntradaPesos placeholder="Sin tope" valor={b.tope_dia} onCambio={(n) => poner("tope_dia", n)} />
           </Campo>
         </div>
@@ -264,7 +295,11 @@ function DialogoTarifa({
         />
         {b.nocturna && (
           <div className="grid grid-cols-3 gap-3">
-            <Campo etiqueta="Valor nocturno" error={errores.valor_nocturno}>
+            <Campo
+              etiqueta="Valor nocturno"
+              error={errores.valor_nocturno}
+              ayuda="Lo máximo por cada noche. Solo se aplica si le sale más barato al cliente."
+            >
               <EntradaPesos valor={b.valor_nocturno} onCambio={(n) => poner("valor_nocturno", n)} />
             </Campo>
             <Campo etiqueta="Desde" error={errores.hora_inicio_nocturno}>
@@ -282,7 +317,10 @@ function DialogoTarifa({
           </div>
         )}
 
-        <Campo etiqueta="Redondeo del valor a cobrar">
+        <Campo
+          etiqueta="Redondeo del valor a cobrar"
+          ayuda="El valor se sube al múltiplo elegido para no manejar monedas pequeñas."
+        >
           <select
             className={claseEntrada}
             value={b.redondeo}

@@ -20,6 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { AyudaCampo } from "./guias";
 
 export const claseEntrada =
   "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:border-marca";
@@ -143,11 +144,14 @@ const EnCampo = createContext(false);
 export function Campo({
   etiqueta,
   error,
+  ayuda,
   className = "mb-3 block",
   children,
 }: {
   etiqueta: string;
   error?: string;
+  /** Explicación corta para campos poco obvios; se oculta con las guías. */
+  ayuda?: ReactNode;
   /** Margen y tamaño del campo completo. */
   className?: string;
   children: ReactNode;
@@ -162,6 +166,7 @@ export function Campo({
             {conContador && <span ref={contador} aria-live="polite" />}
           </span>
           {children}
+          {ayuda && !error && !aviso && <AyudaCampo>{ayuda}</AyudaCampo>}
           <Mensaje error={error} aviso={aviso} />
         </label>
       </EnCampo.Provider>

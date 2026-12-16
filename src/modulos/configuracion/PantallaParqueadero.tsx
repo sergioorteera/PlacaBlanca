@@ -10,6 +10,7 @@ import {
   Campo,
   Encabezado,
   Entrada,
+  Guia,
   Tarjeta,
   claseEntrada,
   erroresDe,
@@ -65,11 +66,15 @@ function Formulario({ inicial }: { inicial: DatosParqueaderoForm }) {
   });
 
   return (
-    <form onSubmit={enviar} className="max-w-2xl">
+    <form onSubmit={enviar} className="mx-auto max-w-2xl">
       <Encabezado
         titulo="Datos del parqueadero"
         descripcion="Aparecen en el encabezado de tiquetes y recibos"
       />
+      <Guia>
+        Estos datos salen en la parte de arriba de cada tiquete, recibo y cierre de caja. Revíselos antes de
+        empezar a operar.
+      </Guia>
       <Tarjeta titulo="Negocio">
         <Campo etiqueta="Nombre" error={errores.nombre}>
           <Entrada {...texto("nombre", 60)} />
@@ -91,7 +96,11 @@ function Formulario({ inicial }: { inicial: DatosParqueaderoForm }) {
         <Campo etiqueta="Dirección" error={errores.direccion}>
           <Entrada {...texto("direccion", 120)} />
         </Campo>
-        <Campo etiqueta="Leyenda al final del recibo" error={errores.leyenda_recibo}>
+        <Campo
+          etiqueta="Leyenda al final del recibo"
+          error={errores.leyenda_recibo}
+          ayuda="Un mensaje corto para el cliente, por ejemplo el horario o una nota legal."
+        >
           <Entrada {...texto("leyenda_recibo", 200)} />
         </Campo>
       </Tarjeta>

@@ -22,6 +22,7 @@ import {
   Dialogo,
   Encabezado,
   Entrada,
+  Guia,
   Insignia,
   Tabla,
   claseEntrada,
@@ -39,13 +40,18 @@ export function PantallaUsuarios() {
   const [clave, setClave] = useState<Usuario | null>(null);
 
   return (
-    <div className="max-w-4xl">
+    <div className="mx-auto max-w-4xl">
       <Encabezado
         titulo="Usuarios"
         descripcion="El cajero registra entradas, salidas y cobros. El administrador además configura, anula y ve la contabilidad."
       >
         <Boton onClick={() => setCreando(true)}>Agregar usuario</Boton>
       </Encabezado>
+      <Guia>
+        Cada persona que usa PlacaBlanca debe tener su propio usuario: así cada cobro y cada cierre de caja
+        queda a nombre de quien lo hizo. Cuando alguien deja de trabajar, desactívelo en lugar de compartir su
+        clave con otra persona.
+      </Guia>
       <Tabla columnas={["Nombre", "Usuario", "Rol", "Estado", "Creado", ""]}>
         {usuarios.data?.map((u) => (
           <tr key={u.id}>
@@ -84,7 +90,10 @@ export function PantallaUsuarios() {
 
 function SelectorRol({ valor, onCambio }: { valor: Rol; onCambio: (r: Rol) => void }) {
   return (
-    <Campo etiqueta="Rol">
+    <Campo
+      etiqueta="Rol"
+      ayuda="Cajero: entradas, salidas, cobros, mensualidades y su turno. Administrador: además configura, anula, cierra turnos de otros y ve la contabilidad."
+    >
       <select className={claseEntrada} value={valor} onChange={(e) => onCambio(e.target.value as Rol)}>
         <option value="cajero">{NOMBRE_ROL.cajero}</option>
         <option value="admin">{NOMBRE_ROL.admin}</option>

@@ -210,7 +210,11 @@ export function DialogoVenta({
               onCambio={(v) => setDatos((d) => ({ ...d, cliente_documento: v }))}
             />
           </Campo>
-          <Campo etiqueta="Teléfono (opcional)" error={errores.cliente_telefono}>
+          <Campo
+            etiqueta="Teléfono (opcional)"
+            error={errores.cliente_telefono}
+            ayuda="Para avisarle cuando la mensualidad esté por vencer."
+          >
             <EntradaTelefono
               valor={datos.cliente_telefono}
               onCambio={(v) => setDatos((d) => ({ ...d, cliente_telefono: v }))}

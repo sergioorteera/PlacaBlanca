@@ -18,6 +18,8 @@ import {
   Celda,
   Encabezado,
   Entrada,
+  FilaVacia,
+  Guia,
   Tabla,
   Tarjeta,
   claseEntrada,
@@ -82,11 +84,21 @@ export function PantallaAnulaciones() {
   const puedeConfirmar = !!encontrado && motivo.trim() && usuario.trim() && clave;
 
   return (
-    <div className="max-w-5xl">
+    <div className="mx-auto max-w-5xl">
       <Encabezado
         titulo="Anulaciones"
         descripcion="Anule un cobro, una entrada equivocada o una mensualidad. Lo autoriza un administrador con su clave."
       />
+      <Guia
+        pasos={[
+          "Escriba el número del recibo (R000012) o del tiquete (T000034) y presione Buscar.",
+          "Revise que sea el documento correcto y escriba el motivo.",
+          "Un administrador autoriza con su usuario y clave. La anulación queda registrada con su nombre.",
+        ]}
+      >
+        Use esta pantalla cuando se cobró mal, se registró una entrada por error o hay que devolver una
+        mensualidad. Lo anulado no se borra: queda en la lista de abajo para la contabilidad.
+      </Guia>
       <Tarjeta titulo="Buscar">
         <form
           className="flex gap-2"
@@ -137,7 +149,10 @@ export function PantallaAnulaciones() {
                 </>
               )}
             </p>
-            <Campo etiqueta="Motivo">
+            <Campo
+              etiqueta="Motivo"
+              ayuda="Queda en el registro de anulaciones. Sea concreto: por ejemplo, placa mal escrita."
+            >
               <Entrada
                 className={claseEntrada}
                 value={motivo}
@@ -196,9 +211,7 @@ export function PantallaAnulaciones() {
           </tr>
         ))}
         {anulaciones.data?.length === 0 && (
-          <tr>
-            <Celda className="text-slate-500">No hay anulaciones.</Celda>
-          </tr>
+          <FilaVacia>Aún no hay anulaciones. Para anular, busque arriba el recibo o el tiquete.</FilaVacia>
         )}
       </Tabla>
     </div>

@@ -21,6 +21,7 @@ import {
   Dialogo,
   Encabezado,
   Entrada,
+  Guia,
   Tarjeta,
   mensajeError,
   numeroDe,
@@ -119,8 +120,11 @@ export function PantallaTurno() {
 
   if (!turno.data) {
     return (
-      <div className="max-w-3xl">
-        <Encabezado titulo="Turno y cierre" />
+      <div className="mx-auto max-w-3xl">
+        <Encabezado
+          titulo="Turno y cierre"
+          descripcion="Su turno quedó cerrado. Abra uno nuevo para seguir operando."
+        />
         {cerrado && (
           <Tarjeta titulo={`Turno cerrado (${cerrado.consecutivo})`}>
             <p className="text-sm">
@@ -145,7 +149,7 @@ export function PantallaTurno() {
   const r = resumen.data;
 
   return (
-    <div className="max-w-3xl">
+    <div className="mx-auto max-w-3xl">
       <Encabezado
         titulo="Turno y cierre"
         descripcion={`Abierto el ${formatearFechaHora(t.abierto_en)} por ${sesion?.nombre ?? ""} con base de ${formatearPesos(t.base_inicial)}`}
@@ -157,6 +161,15 @@ export function PantallaTurno() {
           Volver a entradas y salidas
         </Link>
       </Encabezado>
+      <Guia
+        pasos={[
+          "Si saca o mete efectivo del cajón durante el turno, regístrelo en Retiros, ingresos y gastos.",
+          "Al terminar, cuente el efectivo del cajón. Puede contarlo por billetes y monedas.",
+          "Presione Cerrar turno. Se imprime el cierre con lo recaudado por cada medio de pago.",
+        ]}
+      >
+        Esta es su caja: lo que lleva cobrado en el turno y cuánto efectivo debería haber en el cajón.
+      </Guia>
 
       {resumen.error && <Aviso tipo="error">{mensajeError(resumen.error)}</Aviso>}
       {r && (
@@ -217,6 +230,7 @@ export function PantallaTurno() {
           ) : (
             <Campo
               etiqueta="Efectivo contado en caja"
+              ayuda="Todo el efectivo del cajón, incluida la base con la que abrió."
               error={contadoTexto && contadoInvalido ? "Escriba un valor en pesos" : undefined}
             >
               <EntradaPesos

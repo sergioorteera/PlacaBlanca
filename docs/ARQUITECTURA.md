@@ -253,6 +253,13 @@ los componentes de `src/ui/componentes.tsx` y no inventan estilos propios.
   muestra con el componente `Placa`; el campo de placa de la entrada es una placa amarilla.
 - **Fuentes incluidas en la app** (funciona sin internet): Public Sans para el texto y Barlow
   Condensed (`font-placa`) para placas, totales y la hora.
+- Las pantallas van centradas con un ancho máximo según lo que muestran (formularios más
+  angostos, tablas más anchas).
+- **Guías de uso** (`src/ui/guias.tsx`): cada pantalla dice para qué sirve con la `descripcion`
+  del `Encabezado` y explica cómo se usa con `Guia`; los campos poco obvios llevan `ayuda` en
+  `Campo`; las tablas vacías usan `FilaVacia` para decir qué hacer. Las guías se ocultan con el
+  interruptor del menú (la preferencia queda en el equipo). Toda pantalla nueva debe traer las
+  suyas.
 - La jerarquía de bordes redondeados dice qué es cada cosa: placas 5 px, campos y botones 6–8 px,
   paneles 10 px, ventanas 12 px.
 
