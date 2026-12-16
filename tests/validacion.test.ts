@@ -95,3 +95,14 @@ describe("campos de números", () => {
     expect(digitosDe("abc", 8)).toBe("");
   });
 });
+
+describe("datos guardados y empresas", () => {
+  it("acepta el teléfono con +57 y nombres de empresas", async () => {
+    const { normalizarTelefono, validarNombreCliente } = await import("@/core/validacion/colombia");
+    expect(normalizarTelefono("+57 300 123 4567")).toBe("3001234567");
+    expect(validarTelefono("+57 300 123 4567")).toBeNull();
+    expect(validarNombreCliente("Comercializadora 2000 S.A.S.")).toBeNull();
+    expect(validarNombreCliente("Taller & Cía")).toBeNull();
+    expect(validarNombreCliente("123")).not.toBeNull();
+  });
+});

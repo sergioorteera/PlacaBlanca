@@ -103,8 +103,14 @@ export function validarNitOCedula(texto: string): string | null {
  * Teléfonos de Colombia: 10 dígitos. Celular empieza por 3; fijo por 60 más el indicativo del
  * departamento (por ejemplo 602 para el Cauca), según la numeración de la CRC desde 2021.
  */
-export function validarTelefono(texto: string): string | null {
+/** Solo dígitos, sin el indicativo del país (+57) si viene. */
+export function normalizarTelefono(texto: string): string {
   const d = soloDigitos(texto);
+  return d.length === 12 && d.startsWith("57") ? d.slice(2) : d;
+}
+
+export function validarTelefono(texto: string): string | null {
+  const d = normalizarTelefono(texto);
   if (!d) return null;
   if (d.length !== 10) return "El teléfono tiene 10 dígitos: celular (300…) o fijo (602…)";
   if (!/^(3|60)/.test(d)) return "El celular empieza por 3 y el fijo por 60, por ejemplo 6028201234";
@@ -119,6 +125,17 @@ export function validarNombrePersona(texto: string): string | null {
   return null;
 }
 
+/**
+ * Nombre de un cliente, que puede ser una persona o una empresa: letras, números, espacios y
+ * los signos de las razones sociales (punto, coma, &, guion, apóstrofo). Al menos dos letras.
+ */
+export function validarNombreCliente(texto: string): string | null {
+  const t = texto.trim();
+  if ((t.match(/\p{L}/gu) ?? []).length < 2) return "Escriba el nombre del cliente";
+  if (!/^[\p{L}\d .,&'-]+$/u.test(t)) return "Use letras, números y los signos . , & -";
+  return null;
+}
+
 /** Une una regla de arriba a un esquema de Zod. */
 export function conRegla(regla: (v: string) => string | null) {
   return (v: string, ctx: z.RefinementCtx) => {
@@ -128,7 +145,14 @@ export function conRegla(regla: (v: string) => string | null) {
 }
 
 /** Campos de texto comunes, ya normalizados. */
-export const zTelefono = z.string().transform(soloDigitos).superRefine(conRegla(validarTelefono));
+export const zNombreCliente = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Máximo ${max} caracteres`)
+    .transform((t) => t.replace(/\s+/g, " "))
+    .superRefine(conRegla(validarNombreCliente));
+export const zTelefono = z.string().transform(normalizarTelefono).superRefine(conRegla(validarTelefono));
 export const zNitOCedula = z.string().transform(normalizarDocumento).superRefine(conRegla(validarNitOCedula));
 export const zNombrePersona = (max: number) =>
   z

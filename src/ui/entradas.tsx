@@ -127,7 +127,11 @@ export function EntradaTelefono({ valor, onCambio, className = claseEntrada, ...
       className={className}
       maxLength={10}
       value={valor}
-      onChange={(e) => onCambio(e.target.value.replace(/\D/g, "").slice(0, 10))}
+      onChange={(e) => {
+        const d = e.target.value.replace(/\D/g, "");
+        // Si pegan el número con +57, se quita el indicativo del país.
+        onCambio((d.length > 10 && d.startsWith("57") ? d.slice(2) : d).slice(0, 10));
+      }}
     />
   );
 }

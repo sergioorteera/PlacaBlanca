@@ -1,6 +1,12 @@
 import { type FormEvent, type RefObject, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { formaPlaca, normalizarPlaca, validarPlaca } from "@/core/operacion/placas";
+import {
+  clasePorTipo,
+  formaPlaca,
+  normalizarPlaca,
+  validarPlaca,
+  validarPlacaParaTipo,
+} from "@/core/operacion/placas";
 import { enEscritorio } from "@/data/plataforma/nativo";
 import { registrarEntrada, tipoConocido } from "@/data/repositorios/estadias";
 import { listarTarifas } from "@/data/repositorios/tarifas";
@@ -46,14 +52,25 @@ export function PanelEntrada({
     staleTime: 60_000,
   });
   const forma = formaPlaca(placa);
-  const porForma = forma ? activos.find((t) => t.nombre.toLowerCase() === forma)?.id : undefined;
-  const tipoId = tipoElegido ?? conocido.data ?? porForma ?? activos[0]?.id ?? null;
+  const porForma = forma ? activos.find((t) => clasePorTipo(t.nombre) === forma)?.id : undefined;
+  // El tipo con que entró antes sirve si la placa tiene su forma (un dato viejo podría no tenerla).
+  const sirve = (id: string | null | undefined) => {
+    const t = activos.find((x) => x.id === id);
+    return t && !validarPlacaParaTipo(placa, t.nombre) ? t.id : undefined;
+  };
+  const sugerido = sirve(conocido.data) ?? porForma ?? activos.find((t) => sirve(t.id))?.id;
+  const tipoId = tipoElegido ?? sugerido ?? activos[0]?.id ?? null;
 
   const registrar = useMutation({
     mutationFn: async () => {
       // Si el cajero no eligió el tipo, se espera la consulta del tipo conocido: con Enter
       // rápido podría no haber llegado todavía.
-      const tipo = tipoElegido ?? (await tipoConocido(placa)) ?? porForma ?? activos[0]?.id ?? null;
+      const tipo =
+        tipoElegido ??
+        sirve(await tipoConocido(placa)) ??
+        porForma ??
+        activos.find((t) => sirve(t.id))?.id ??
+        null;
       if (!tipo) throw new Error("Configure los tipos de vehículo");
       const e = await registrarEntrada(sesion, turno.id, { placa, tipo_vehiculo_id: tipo });
       let problema: string | null = null;
@@ -83,7 +100,7 @@ export function PanelEntrada({
 
   function enviar(ev: FormEvent) {
     ev.preventDefault();
-    if (!error && tipoId && !registrar.isPending) registrar.mutate();
+    if (!error && !errorTipo && tipoId && !registrar.isPending) registrar.mutate();
   }
 
   const disponibles = (id: string) => {
@@ -97,6 +114,7 @@ export function PanelEntrada({
     tarifas.data != null &&
     !tarifas.data.some((t) => t.tipo_vehiculo_id === tipoId && !t.vigente_hasta);
   const nombreTipo = activos.find((t) => t.id === tipoId)?.nombre ?? "Este tipo";
+  const errorTipo = !error && tipoId ? validarPlacaParaTipo(placa, nombreTipo) : null;
   const sinCupo = tipoId != null && (disponibles(tipoId) ?? 1) <= 0;
 
   return (
@@ -144,6 +162,7 @@ export function PanelEntrada({
             );
           })}
         </div>
+        {errorTipo && <p className="mt-2 text-sm text-red-700">{errorTipo}</p>}
         {texto.trim() !== "" && tipoSinTarifa && (
           <p className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             {nombreTipo} no tiene tarifa: la salida no se podrá cobrar hasta que el administrador la cree en
@@ -159,7 +178,7 @@ export function PanelEntrada({
         <Boton
           type="submit"
           className="mt-4 w-full py-3 text-base"
-          disabled={!!error || !tipoId || registrar.isPending}
+          disabled={!!error || !!errorTipo || !tipoId || registrar.isPending}
         >
           Registrar entrada
         </Boton>

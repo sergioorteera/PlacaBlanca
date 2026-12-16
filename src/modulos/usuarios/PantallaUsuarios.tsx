@@ -150,7 +150,8 @@ function DialogoEditar({ usuario, onCerrar }: { usuario: Usuario; onCerrar: () =
   const [rol, setRol] = useState<Rol>(usuario.rol);
   const [activo, setActivo] = useState(usuario.activo === 1);
   const esUsted = usuario.id === sesion?.usuario_id;
-  const errorNombre = validarNombrePersona(nombre);
+  // Los nombres guardados antes de esta regla se pueden dejar como están.
+  const errorNombre = nombre === usuario.nombre ? null : validarNombrePersona(nombre);
   const guardar = useMutation({
     mutationFn: () =>
       actualizarUsuario(sesion, { id: usuario.id, nombre: nombre.trim().replace(/\s+/g, " "), rol, activo }),

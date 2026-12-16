@@ -5,7 +5,7 @@ import {
   normalizarDocumento,
   tiposDocumento,
   validarDocumento,
-  zNombrePersona,
+  zNombreCliente,
   zTelefono,
 } from "../validacion/colombia";
 
@@ -35,7 +35,7 @@ export const esquemaVenta = z
         const e = validarPlaca(p);
         if (e) ctx.addIssue({ code: "custom", message: e });
       }),
-    cliente_nombre: zNombrePersona(80),
+    cliente_nombre: zNombreCliente(80),
     cliente_tipo_documento: z.enum(tiposDocumento),
     cliente_documento: z.string().transform(normalizarDocumento),
     cliente_telefono: zTelefono,

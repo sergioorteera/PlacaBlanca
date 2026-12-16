@@ -6,6 +6,7 @@ import { sql } from "kysely";
 import { ahoraIso } from "@/core/fechas";
 import { nuevoId } from "@/core/ids";
 import { validarPlacaParaTipo } from "@/core/operacion/placas";
+import { normalizarDocumento } from "@/core/validacion/colombia";
 import { type PlanForm, type Venta, esquemaVenta } from "@/core/mensualidades/esquemas";
 import { periodoNuevo } from "@/core/mensualidades/vigencia";
 import { type Sesion, exigir } from "@/core/permisos";
@@ -148,8 +149,6 @@ export type DatosPlaca = NonNullable<Awaited<ReturnType<typeof datosPorPlaca>>>;
 export async function venderMensualidad(sesion: Sesion | null, turnoId: string, datos: Venta, plan: Plan) {
   const s = exigir(sesion, "operar");
   const venta = esquemaVenta.parse(datos);
-  const errorPlaca = validarPlacaParaTipo(venta.placa, plan.tipo_vehiculo);
-  if (errorPlaca) throw new Error(errorPlaca);
   if (!plan.activo) throw new Error("El plan está inactivo");
   if (venta.recibido != null && venta.recibido < plan.valor)
     throw new Error("El efectivo recibido no alcanza");
@@ -157,6 +156,11 @@ export async function venderMensualidad(sesion: Sesion | null, turnoId: string, 
   const existente = await datosPorPlaca(venta.placa);
   if (existente && existente.tipo_vehiculo_id !== plan.tipo_vehiculo_id)
     throw new Error("El plan no corresponde al tipo de vehículo registrado para esa placa");
+  // Un vehículo nuevo debe tener la placa de su tipo. Uno ya registrado conserva su tipo.
+  if (!existente) {
+    const errorPlaca = validarPlacaParaTipo(venta.placa, plan.tipo_vehiculo);
+    if (errorPlaca) throw new Error(errorPlaca);
+  }
   const periodo = periodoNuevo(ahora, plan.dias, existente?.fin ?? null);
 
   // Si la placa ya tiene cliente y es la misma persona, se actualizan sus datos; si el
@@ -164,7 +168,7 @@ export async function venderMensualidad(sesion: Sesion | null, turnoId: string, 
   const mismaPersona =
     !!existente?.cliente_id &&
     (venta.cliente_documento && existente.cliente_documento
-      ? venta.cliente_documento === existente.cliente_documento
+      ? venta.cliente_documento === normalizarDocumento(existente.cliente_documento)
       : normalizarNombre(venta.cliente_nombre) === normalizarNombre(existente.cliente_nombre ?? ""));
   const clienteId = mismaPersona && existente?.cliente_id ? existente.cliente_id : nuevoId();
   const vehiculoId = existente?.id ?? nuevoId();

@@ -93,7 +93,11 @@ export function DialogoVenta({
   const recibido = medio?.es_efectivo ? recibidoEfectivo : null;
   const placaNormal = normalizarPlaca(String(datos.placa));
   // La placa debe tener la forma del tipo de vehículo del plan: un plan de moto pide placa de moto.
-  const errorPlacaPlan = plan && placaNormal ? validarPlacaParaTipo(placaNormal, plan.tipo_vehiculo) : null;
+  // Solo para vehículos nuevos: uno ya registrado conserva su tipo.
+  const errorPlacaPlan =
+    plan && placaNormal && !conocido && !renovar
+      ? validarPlacaParaTipo(placaNormal, plan.tipo_vehiculo)
+      : null;
   const periodo = plan ? periodoNuevo(ahoraIso(), plan.dias, conocido?.fin ?? null) : null;
 
   /** Al salir del campo de la placa se traen los datos que ya se conocen del cliente. */

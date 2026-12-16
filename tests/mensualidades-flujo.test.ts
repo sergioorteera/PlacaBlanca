@@ -176,7 +176,7 @@ describe("mensualidades", () => {
     const moto = await plan("Mes moto");
     await venderMensualidad(cajero, turnoId, { ...venta, plan_id: carro.id }, carro);
     await expect(venderMensualidad(cajero, turnoId, { ...venta, plan_id: moto.id }, moto)).rejects.toThrow(
-      /placas de moto/,
+      /no corresponde al tipo/,
     );
     // Un plan con el valor cambiado en la interfaz lo rechaza la base.
     await expect(
