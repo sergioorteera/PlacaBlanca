@@ -97,6 +97,7 @@ export function PantallaAnulaciones() {
         >
           <Entrada
             maxLength={12}
+            contenedor="flex-1"
             className={`${claseEntrada} font-mono uppercase`}
             placeholder="Número de recibo (R000012) o de tiquete (T000034)"
             value={texto}

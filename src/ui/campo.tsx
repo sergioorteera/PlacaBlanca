@@ -90,10 +90,7 @@ function useAvisos() {
     },
     onBlurCapture: (e: FocusEvent) => {
       setConContador(false);
-      if (e.target instanceof HTMLInputElement && !campoDeTexto(e.target)) {
-        const a = avisoDeValidez(e.target);
-        if (a) setAviso(a);
-      }
+      if (e.target instanceof HTMLInputElement && !campoDeTexto(e.target)) setAviso(avisoDeValidez(e.target));
     },
     onInputCapture: () => {
       // Lo que se escribe deja viejo el aviso anterior; el campo puede poner otro después.
@@ -228,44 +225,49 @@ type AtributosFecha = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "valu
   contenedor?: string;
 };
 
-/** Fecha (AAAA-MM-DD). Avisa al salir si está incompleta o fuera de `min`/`max`. */
-export function EntradaFecha({
+/**
+ * Fecha u hora del navegador. Avisa al salir si quedó incompleta o fuera de `min`/`max`, y
+ * vuelve a revisar cuando el valor o el rango cambian desde fuera (un atajo, el otro extremo).
+ */
+function FechaHora({
+  tipo,
   valor,
   onCambio,
   className = claseEntrada,
-  contenedor,
   ...props
-}: AtributosFecha) {
+}: AtributosFecha & { tipo: "date" | "time" }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const avisar = useAvisoCampo();
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && document.activeElement !== el) avisar(avisoDeValidez(el));
+  }, [valor, props.min, props.max, avisar]);
+  return (
+    <input
+      ref={ref}
+      type={tipo}
+      className={className}
+      value={valor}
+      onChange={(e) => onCambio(e.target.value)}
+      {...props}
+    />
+  );
+}
+
+/** Fecha (AAAA-MM-DD). */
+export function EntradaFecha({ contenedor, ...props }: AtributosFecha) {
   return (
     <ConAvisos contenedor={contenedor}>
-      <input
-        type="date"
-        className={className}
-        value={valor}
-        onChange={(e) => onCambio(e.target.value)}
-        {...props}
-      />
+      <FechaHora tipo="date" {...props} />
     </ConAvisos>
   );
 }
 
-/** Hora (HH:MM). Avisa al salir si quedó incompleta. */
-export function EntradaHora({
-  valor,
-  onCambio,
-  className = claseEntrada,
-  contenedor,
-  ...props
-}: AtributosFecha) {
+/** Hora (HH:MM). */
+export function EntradaHora({ contenedor, ...props }: AtributosFecha) {
   return (
     <ConAvisos contenedor={contenedor}>
-      <input
-        type="time"
-        className={className}
-        value={valor}
-        onChange={(e) => onCambio(e.target.value)}
-        {...props}
-      />
+      <FechaHora tipo="time" {...props} />
     </ConAvisos>
   );
 }
