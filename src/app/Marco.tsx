@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { NOMBRE_ROL, puede } from "@/core/permisos";
+import { enEscritorio, nativo } from "@/data/plataforma/nativo";
 import { DialogoCambiarClave } from "@/modulos/acceso/DialogoCambiarClave";
 import { useCerrarSesion, useSesion } from "@/modulos/acceso/sesion";
 import { MODULOS } from "./modulos";
@@ -11,6 +12,25 @@ export function Marco() {
   const cerrar = useCerrarSesion();
   const navegar = useNavigate();
   const [cambiandoClave, setCambiandoClave] = useState(false);
+  const usuarioId = sesion?.usuario_id;
+  // Copia de seguridad del día al iniciar sesión (Rust no hace nada si ya hay una reciente).
+  // Si la copia no llegó a la carpeta adicional (la USB no está conectada), se avisa.
+  const [avisoCopia, setAvisoCopia] = useState<string | null>(null);
+  useEffect(() => {
+    if (!usuarioId || !enEscritorio()) return;
+    nativo
+      .copiaAutomatica()
+      .then((r) =>
+        setAvisoCopia(
+          r?.aviso ? `La copia de seguridad del día no quedó fuera de este equipo: ${r.aviso}` : null,
+        ),
+      )
+      .catch((e: unknown) =>
+        setAvisoCopia(
+          `No se pudo hacer la copia de seguridad del día: ${e instanceof Error ? e.message : String(e)}`,
+        ),
+      );
+  }, [usuarioId]);
   const enlace = "block rounded px-3 py-2 text-sm hover:bg-slate-700";
 
   const modulos = MODULOS.map((m) => ({
@@ -62,6 +82,14 @@ export function Marco() {
         )}
       </nav>
       <main className="flex-1 overflow-auto p-6">
+        {avisoCopia && (
+          <div className="mb-4 flex items-start justify-between gap-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <span>{avisoCopia}</span>
+            <button type="button" className="shrink-0 underline" onClick={() => setAvisoCopia(null)}>
+              Cerrar
+            </button>
+          </div>
+        )}
         <Outlet />
       </main>
       <DialogoCambiarClave abierto={cambiandoClave} onCerrar={() => setCambiandoClave(false)} />

@@ -5,7 +5,7 @@ import { type Conteo, validarConteo } from "@/core/caja/arqueo";
 import { formatearPesos } from "@/core/dinero";
 import { formatearFechaHora } from "@/core/fechas";
 import { puede } from "@/core/permisos";
-import { enEscritorio } from "@/data/plataforma/nativo";
+import { enEscritorio, nativo } from "@/data/plataforma/nativo";
 import { listarMovimientos, registrarMovimiento } from "@/data/repositorios/caja";
 import { listarGastosTurno, registrarGasto } from "@/data/repositorios/gastos";
 import { type Turno, cerrarTurno, resumenTurno } from "@/data/repositorios/turnos";
@@ -101,6 +101,8 @@ export function PantallaTurno() {
       setContadoTexto("");
       setConteo({});
       refrescar();
+      // Fin de turno: buen momento para la copia del día (si ya hay una reciente, no hace nada).
+      nativo.copiaAutomatica().catch((e: unknown) => console.warn("Copia automática", e));
     },
   });
 

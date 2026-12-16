@@ -1,6 +1,7 @@
 //! Capa nativa de PlacaBlanca. Solo hace lo que el navegador no puede:
 //! escribir la base, imprimir y (en módulos siguientes) copias de seguridad y licencia.
 
+mod copias;
 mod db;
 mod error;
 mod exportar;
@@ -101,6 +102,157 @@ async fn abrir_exportacion(
         .map_err(|_| {
             Error::Otro(format!(
                 "No se pudo abrir el archivo. Revise que el equipo tenga Excel u otro programa de hojas de cálculo, o ábralo desde {texto}"
+            ))
+        })
+}
+
+// ---------- Copias de seguridad ----------
+
+/// Carpeta de la aplicación donde quedan las copias: %APPDATA%\co.placablanca.app\copias.
+struct CarpetaCopias(PathBuf);
+
+/// Carpeta adicional configurada por el administrador (USB o nube), si hay.
+fn carpeta_extra(base: &Base) -> Resultado<Option<PathBuf>> {
+    let texto: String = base.con(|c| {
+        Ok(
+            c.query_row("SELECT carpeta_copias FROM parqueadero LIMIT 1", [], |f| {
+                f.get(0)
+            })
+            .unwrap_or_default(),
+        )
+    })?;
+    let texto = texto.trim();
+    Ok((!texto.is_empty()).then(|| PathBuf::from(texto)))
+}
+
+#[derive(serde::Serialize)]
+struct CopiaHecha {
+    ruta: String,
+    /// Ruta de la copia en la carpeta adicional, si se pudo dejar ahí.
+    extra: Option<String>,
+    /// Por qué no quedó en la carpeta adicional (por ejemplo, la USB no está conectada).
+    aviso: Option<String>,
+}
+
+fn copiar_a_extra(base: &Base, ruta: &std::path::Path) -> (Option<String>, Option<String>) {
+    match carpeta_extra(base) {
+        Ok(Some(extra)) => match copias::copiar_a(ruta, &extra) {
+            Ok(d) => {
+                // Allá también se conservan solo las más recientes.
+                let _ = copias::rotar(&extra, copias::CONSERVAR);
+                (Some(d.display().to_string()), None)
+            }
+            Err(e) => (None, Some(e.to_string())),
+        },
+        Ok(None) => (None, None),
+        Err(e) => (None, Some(e.to_string())),
+    }
+}
+
+#[tauri::command]
+async fn crear_copia(
+    base: State<'_, Base>,
+    sesion: State<'_, EstadoSesion>,
+    carpeta: State<'_, CarpetaCopias>,
+) -> Resultado<CopiaHecha> {
+    let s = sesion.exigir_admin()?;
+    let ruta = copias::crear(&base, &carpeta.0, "manual")?;
+    sesion::auditar_accion(
+        &base,
+        "crear_copia",
+        &s,
+        serde_json::json!({ "ruta": ruta }),
+    )?;
+    let (extra, aviso) = copiar_a_extra(&base, &ruta);
+    Ok(CopiaHecha {
+        ruta: ruta.display().to_string(),
+        extra,
+        aviso,
+    })
+}
+
+/// La llama la interfaz al iniciar sesión y al cerrar un turno: copia si la última es vieja.
+#[tauri::command]
+async fn copia_automatica(
+    base: State<'_, Base>,
+    sesion: State<'_, EstadoSesion>,
+    carpeta: State<'_, CarpetaCopias>,
+) -> Resultado<Option<CopiaHecha>> {
+    sesion.exigir()?;
+    let ruta = match copias::automatica(&base, &carpeta.0)? {
+        Some(ruta) => ruta,
+        None => {
+            // No tocaba copia nueva, pero si la última no alcanzó a quedar en la carpeta
+            // adicional (la USB no estaba), se intenta de nuevo.
+            let Some(ultima) = copias::listar(&carpeta.0)?.into_iter().next() else {
+                return Ok(None);
+            };
+            match carpeta_extra(&base)? {
+                Some(extra) if !extra.join(&ultima.nombre).exists() => PathBuf::from(ultima.ruta),
+                _ => return Ok(None),
+            }
+        }
+    };
+    let (extra, aviso) = copiar_a_extra(&base, &ruta);
+    Ok(Some(CopiaHecha {
+        ruta: ruta.display().to_string(),
+        extra,
+        aviso,
+    }))
+}
+
+#[tauri::command]
+async fn listar_copias(
+    sesion: State<'_, EstadoSesion>,
+    carpeta: State<'_, CarpetaCopias>,
+) -> Resultado<Vec<copias::Copia>> {
+    sesion.exigir_admin()?;
+    copias::listar(&carpeta.0)
+}
+
+/// Reemplaza la base por una copia (de la lista o un archivo elegido, por ejemplo de una USB).
+/// Antes guarda una copia de lo que hay. Cierra la sesión: los usuarios pueden haber cambiado.
+#[tauri::command]
+async fn restaurar_copia(
+    base: State<'_, Base>,
+    sesion: State<'_, EstadoSesion>,
+    carpeta: State<'_, CarpetaCopias>,
+    actual: State<'_, RutaBase>,
+    ruta: String,
+) -> Resultado<String> {
+    let s = sesion.exigir_admin()?;
+    if dunce::canonicalize(&ruta).ok() == dunce::canonicalize(&actual.0).ok() {
+        return Err(Error::Otro(
+            "Ese archivo es la base que está en uso, no una copia".into(),
+        ));
+    }
+    let respaldo = copias::restaurar(&base, std::path::Path::new(&ruta), &carpeta.0)?;
+    // La base ya cambió: la sesión se cierra pase lo que pase con la auditoría.
+    sesion.fijar(None);
+    let _ = sesion::auditar_accion(
+        &base,
+        "restaurar_copia",
+        &s,
+        serde_json::json!({ "origen": ruta, "respaldo": respaldo }),
+    );
+    Ok(respaldo.display().to_string())
+}
+
+#[tauri::command]
+async fn abrir_carpeta_copias(
+    app: tauri::AppHandle,
+    sesion: State<'_, EstadoSesion>,
+    carpeta: State<'_, CarpetaCopias>,
+) -> Resultado<()> {
+    sesion.exigir_admin()?;
+    std::fs::create_dir_all(&carpeta.0)?;
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_path(carpeta.0.display().to_string(), None::<&str>)
+        .map_err(|_| {
+            Error::Otro(format!(
+                "No se pudo abrir la carpeta {}",
+                carpeta.0.display()
             ))
         })
 }
@@ -211,6 +363,7 @@ async fn listar_impresoras() -> Resultado<ImpresorasDisponibles> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // En Windows queda en %APPDATA%\co.placablanca.app, no en el escritorio.
             let carpeta = app
@@ -221,6 +374,7 @@ pub fn run() {
             let base = Base::abrir(&ruta)?;
             app.manage(base);
             app.manage(RutaBase(ruta));
+            app.manage(CarpetaCopias(carpeta.join("copias")));
             app.manage(EstadoSesion::default());
             Ok(())
         })
@@ -229,6 +383,11 @@ pub fn run() {
             transaccion,
             guardar_exportacion,
             abrir_exportacion,
+            crear_copia,
+            copia_automatica,
+            listar_copias,
+            restaurar_copia,
+            abrir_carpeta_copias,
             transaccion_autorizada,
             estado_base,
             imprimir,
