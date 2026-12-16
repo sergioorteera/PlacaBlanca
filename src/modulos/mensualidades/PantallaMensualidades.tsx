@@ -102,7 +102,7 @@ export function PantallaMensualidades() {
 
   const pestana = (f: Filtro, etiqueta: string) => (
     <button
-      className={`rounded px-3 py-1.5 text-sm ${filtro === f ? "bg-slate-800 text-white" : "bg-white text-slate-700 hover:bg-slate-100"}`}
+      className={`rounded-lg border px-3 py-1.5 text-sm ${filtro === f ? "border-marca bg-marca font-semibold text-white" : "border-slate-300 bg-white text-slate-700 hover:border-slate-400"}`}
       onClick={() => setFiltro(f)}
     >
       {etiqueta}
@@ -187,7 +187,9 @@ export function PantallaMensualidades() {
         {visibles.length === 0 && (
           <tr>
             <Celda className="text-slate-500">
-              {filas.length === 0 ? "Aún no hay mensualidades." : "Ninguna mensualidad coincide."}
+              {filas.length === 0
+                ? "Aún no hay mensualidades. Use Vender mensualidad para registrar el primer cliente fijo."
+                : "Ninguna mensualidad coincide."}
             </Celda>
           </tr>
         )}

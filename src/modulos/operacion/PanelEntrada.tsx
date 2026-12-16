@@ -14,12 +14,18 @@ import type { Parqueadero } from "@/data/repositorios/parqueadero";
 import type { Turno } from "@/data/repositorios/turnos";
 import { useSesion } from "@/modulos/acceso/sesion";
 import { useOcupacion, useTiposVehiculo } from "@/modulos/parqueadero/consultas";
-import { Aviso, Boton, Campo, Entrada, Tarjeta, mensajeError } from "@/ui/componentes";
+import { Aviso, Boton, Campo, Entrada, mensajeError } from "@/ui/componentes";
 import { useRefrescarOperacion } from "./consultas";
 import { lineasTiquete, type useDocumentos } from "./documentos";
+import { Panel } from "./Panel";
 
+/** El campo de la placa es una placa: amarillo, borde negro y letra condensada. */
 export const claseEntradaPlaca =
-  "w-full rounded border-2 border-slate-300 px-3 py-2 font-mono text-2xl tracking-widest uppercase placeholder:font-sans placeholder:text-base placeholder:tracking-normal placeholder:normal-case focus:border-marca focus:outline-none";
+  "w-full rounded-lg border-[3px] border-placa-borde bg-placa px-4 py-1.5 text-center font-placa text-[2.75rem] leading-tight font-bold tracking-[0.14em] text-placa-borde uppercase shadow-[inset_0_0_0_2px_var(--color-placa),inset_0_0_0_3.5px_rgb(26_31_28/0.35)] placeholder:text-[#b8901a] focus:border-placa-borde";
+
+/** Campo grande para escanear el código del tiquete o escribir la placa. */
+export const claseEntradaBusqueda =
+  "w-full rounded-lg border-2 border-slate-300 bg-white px-4 py-3 font-placa text-[1.75rem] leading-tight font-semibold tracking-[0.08em] uppercase placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-400 focus:border-marca";
 
 export function PanelEntrada({
   turno,
@@ -118,9 +124,9 @@ export function PanelEntrada({
   const sinCupo = tipoId != null && (disponibles(tipoId) ?? 1) <= 0;
 
   return (
-    <Tarjeta titulo="Entrada (F2)">
+    <Panel titulo="Entrada" tecla="F2">
       <form onSubmit={enviar}>
-        <Campo etiqueta="Placa" className="block" error={texto && error ? error : undefined}>
+        <Campo etiqueta="Placa del vehículo" className="block" error={texto && error ? error : undefined}>
           <Entrada
             id="placa-entrada"
             ref={refEntrada}
@@ -148,14 +154,18 @@ export function PanelEntrada({
                 role="radio"
                 aria-checked={tipoId === t.id}
                 onClick={() => setTipoElegido(t.id)}
-                className={`rounded border px-3 py-2 text-sm ${
+                className={`flex min-w-[5.75rem] flex-col items-start rounded-lg border px-3 py-1.5 text-left text-sm ${
                   tipoId === t.id
-                    ? "border-marca bg-blue-50 font-semibold text-marca"
-                    : "border-slate-300 bg-white hover:bg-slate-50"
+                    ? "border-marca bg-blue-50 font-bold text-slate-900 shadow-[inset_0_0_0_1px_var(--color-marca)]"
+                    : "border-slate-300 bg-white hover:border-slate-400"
                 }`}
               >
                 {t.nombre}
-                {d != null && <span className="ml-1 text-xs text-slate-500">({d} libres)</span>}
+                <span
+                  className={`text-xs font-normal ${d != null && d <= 0 ? "text-red-700" : "text-slate-500"}`}
+                >
+                  {d == null ? "Sin límite" : d <= 0 ? "Sin cupo" : `${d} ${d === 1 ? "libre" : "libres"}`}
+                </span>
               </button>
             );
           })}
@@ -176,12 +186,13 @@ export function PanelEntrada({
         <Boton
           type="submit"
           className="mt-4 w-full py-3 text-base"
+          title="También con Enter"
           disabled={!!error || !!errorTipo || !tipoId || registrar.isPending}
         >
           Registrar entrada
         </Boton>
       </form>
       {resultado && <Aviso tipo={resultado.tipo}>{resultado.texto}</Aviso>}
-    </Tarjeta>
+    </Panel>
   );
 }

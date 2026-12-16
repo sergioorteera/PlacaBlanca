@@ -2,8 +2,8 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 export function Tarjeta({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <section className="mb-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="mb-4 text-lg font-semibold">{titulo}</h2>
+    <section className="mb-5 rounded-[10px] border border-slate-200 bg-white p-5">
+      <h2 className="mb-4 text-base font-bold text-slate-900">{titulo}</h2>
       {children}
     </section>
   );
@@ -15,13 +15,14 @@ export function Boton({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variante?: "principal" | "secundario" | "peligro" }) {
   const estilos = {
-    principal: "bg-marca text-white hover:bg-blue-800",
-    secundario: "border border-slate-300 bg-white text-slate-800 hover:bg-slate-100",
-    peligro: "bg-red-700 text-white hover:bg-red-800",
+    principal: "bg-marca text-white hover:bg-slate-900 disabled:bg-slate-300 disabled:text-slate-600",
+    secundario:
+      "border border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50 disabled:opacity-50",
+    peligro: "bg-red-700 text-white hover:bg-red-800 disabled:opacity-50",
   }[variante];
   return (
     <button
-      className={`rounded px-4 py-2 text-sm font-medium disabled:opacity-50 ${estilos} ${className}`}
+      className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed ${estilos} ${className}`}
       {...props}
     />
   );
@@ -32,9 +33,16 @@ export { Campo, ConAvisos, Entrada, EntradaFecha, EntradaHora, claseEntrada, use
 export function Aviso({ tipo, children }: { tipo: "exito" | "error"; children: ReactNode }) {
   const estilos =
     tipo === "exito"
-      ? "border-green-300 bg-green-50 text-green-900"
-      : "border-red-300 bg-red-50 text-red-900";
-  return <div className={`mt-3 rounded border p-3 text-sm ${estilos}`}>{children}</div>;
+      ? "border-green-700 bg-green-50 text-green-900"
+      : "border-red-700 bg-red-50 text-red-900";
+  return (
+    <div
+      role={tipo === "error" ? "alert" : "status"}
+      className={`mt-3 rounded-md border-l-4 px-3 py-2.5 text-sm ${estilos}`}
+    >
+      {children}
+    </div>
+  );
 }
 
 /** Los errores de Rust llegan como texto; los de JS como Error. */
@@ -61,10 +69,10 @@ export function Encabezado({
   children?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex items-start justify-between gap-4">
+    <div className="mb-6 flex items-end justify-between gap-4 border-b border-slate-200 pb-4">
       <div>
-        <h1 className="text-2xl font-bold">{titulo}</h1>
-        {descripcion && <p className="mt-1 text-sm text-slate-500">{descripcion}</p>}
+        <h1 className="text-[1.625rem] leading-tight font-bold tracking-tight text-slate-900">{titulo}</h1>
+        {descripcion && <p className="mt-1 max-w-2xl text-sm text-slate-500">{descripcion}</p>}
       </div>
       {children && <div className="flex shrink-0 gap-2">{children}</div>}
     </div>
@@ -73,12 +81,12 @@ export function Encabezado({
 
 export function Tabla({ columnas, children }: { columnas: string[]; children: ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+    <div className="overflow-x-auto rounded-[10px] border border-slate-200 bg-white">
       <table className="w-full text-sm">
-        <thead className="bg-slate-50 text-left text-slate-500">
+        <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
           <tr>
             {columnas.map((c) => (
-              <th key={c} className="px-4 py-2 font-medium">
+              <th key={c} className="px-4 py-2.5 font-semibold">
                 {c}
               </th>
             ))}
@@ -91,7 +99,7 @@ export function Tabla({ columnas, children }: { columnas: string[]; children: Re
 }
 
 export function Celda({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <td className={`px-4 py-2 ${className}`}>{children}</td>;
+  return <td className={`px-4 py-2.5 ${className}`}>{children}</td>;
 }
 
 export function Insignia({
@@ -104,11 +112,35 @@ export function Insignia({
   const estilos = {
     verde: "bg-green-100 text-green-800",
     gris: "bg-slate-100 text-slate-600",
-    azul: "bg-blue-100 text-blue-800",
+    azul: "bg-blue-100 text-slate-800",
     ambar: "bg-amber-100 text-amber-900",
     rojo: "bg-red-100 text-red-800",
   }[tono];
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${estilos}`}>{children}</span>;
+  return (
+    <span className={`inline-block rounded px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${estilos}`}>
+      {children}
+    </span>
+  );
+}
+
+/** Placa de vehículo con la apariencia de una placa colombiana. */
+export function Placa({ placa, tamano = "normal" }: { placa: string; tamano?: "normal" | "grande" }) {
+  const t = tamano === "grande" ? "px-3 py-1.5 text-[2rem]" : "min-w-[5.5rem] px-2 py-[3px] text-[1.0625rem]";
+  return <span className={`placa ${t}`}>{placa}</span>;
+}
+
+/** Tecla de un atajo de teclado, por ejemplo F2. */
+export function Tecla({ children, oscura = false }: { children: ReactNode; oscura?: boolean }) {
+  const t = oscura
+    ? "border-slate-600 bg-slate-700 text-slate-100"
+    : "border-slate-300 border-b-slate-400 bg-white text-slate-700";
+  return (
+    <kbd
+      className={`inline-block rounded border border-b-2 px-1.5 py-px font-sans text-[0.6875rem] leading-4 font-bold ${t}`}
+    >
+      {children}
+    </kbd>
+  );
 }
 
 export function Casilla({
@@ -148,14 +180,14 @@ export function Dialogo({
   if (!abierto) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
       onKeyDown={(e) => e.key === "Escape" && onCerrar()}
       role="dialog"
       aria-modal="true"
       aria-label={titulo}
     >
-      <div className="max-h-full w-full max-w-lg overflow-auto rounded-lg bg-white p-6 shadow-xl">
-        <h2 className="mb-4 text-lg font-semibold">{titulo}</h2>
+      <div className="max-h-full w-full max-w-lg overflow-auto rounded-xl border border-slate-300 bg-white p-6 shadow-[0_24px_48px_-12px_rgb(23_30_27/0.35)]">
+        <h2 className="mb-4 text-lg font-bold">{titulo}</h2>
         {children}
       </div>
     </div>
