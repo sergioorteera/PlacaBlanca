@@ -212,10 +212,15 @@ placa con mensualidad vigente no se cobra.
 - `ui/entradas.tsx`: los campos de dinero (`EntradaPesos`, $ 1.500 COP) y de enteros son de
   texto, solo aceptan dígitos y no dejan pasar del máximo. Documento y teléfono filtran lo que no
   cabe. Todo campo de texto tiene `maxLength` igual al máximo del esquema.
-- `Campo` da retroalimentación mientras se escribe: contador de caracteres, aviso al llegar al
-  máximo o al pegar de más, y los avisos que le pasan los campos especiales con
-  `useAvisoCampo` (letras en un campo de números, valor sobre el máximo, teléfono o documento
-  que no sirve al salir del campo). Los errores al guardar tienen prioridad y van en rojo.
+- `ui/campo.tsx`: todo campo da retroalimentación mientras se escribe. `Campo` (con etiqueta) y
+  los campos sueltos (buscadores, filtros) muestran el contador de caracteres, avisan al llegar
+  al máximo o al pegar de más, al escribir letras en un campo de números o pasar el valor
+  máximo, cuando el teléfono o el documento no sirven, y cuando una fecha u hora está incompleta
+  o fuera de rango. ESLint no deja usar `<input>` ni `<textarea>` directos en módulos: hay que
+  usar `Entrada`, `EntradaPesos`, `EntradaEntero`, `EntradaFecha`, `EntradaHora`,
+  `EntradaTelefono` o `EntradaDocumento`.
+- Los formularios validan al primer intento de guardar y, desde ahí, vuelven a validar con cada
+  cambio (`erroresDe`): el error rojo se quita apenas se corrige.
 
 ## Escalabilidad
 

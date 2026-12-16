@@ -15,7 +15,7 @@ import type { Parqueadero } from "@/data/repositorios/parqueadero";
 import type { Turno } from "@/data/repositorios/turnos";
 import { useSesion } from "@/modulos/acceso/sesion";
 import { useMediosPago } from "@/modulos/parqueadero/consultas";
-import { Aviso, Boton, Tarjeta, mensajeError, numeroDe } from "@/ui/componentes";
+import { Aviso, Boton, Campo, Entrada, Tarjeta, mensajeError, numeroDe } from "@/ui/componentes";
 import { EntradaPesos } from "@/ui/entradas";
 import { useRefrescarOperacion } from "./consultas";
 import { claseEntradaPlaca } from "./PanelEntrada";
@@ -146,11 +146,8 @@ export function PanelSalida({
   return (
     <Tarjeta titulo="Salida (F4)">
       <form onSubmit={enviarBusqueda} className="flex gap-2">
-        <div className="flex-1">
-          <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="buscar-salida">
-            Placa o código del tiquete
-          </label>
-          <input
+        <Campo etiqueta="Placa o código del tiquete" className="block flex-1">
+          <Entrada
             id="buscar-salida"
             ref={refSalida}
             className={claseEntradaPlaca}
@@ -160,8 +157,13 @@ export function PanelSalida({
             autoComplete="off"
             maxLength={20}
           />
-        </div>
-        <Boton type="submit" variante="secundario" className="self-end py-3" disabled={buscar.isPending}>
+        </Campo>
+        <Boton
+          type="submit"
+          variante="secundario"
+          className="mt-6 self-start py-3"
+          disabled={buscar.isPending}
+        >
           Buscar
         </Boton>
       </form>
@@ -221,31 +223,30 @@ export function PanelSalida({
               </div>
               {medio?.es_efectivo ? (
                 <div className="mt-3">
-                  <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="recibido">
-                    Recibido (opcional, para calcular el cambio)
-                  </label>
-                  <div className="flex gap-2">
-                    <EntradaPesos
-                      max={100_000_000}
-                      id="recibido"
-                      className="flex-1"
-                      valor={numeroDe(recibidoTexto)}
-                      onCambio={(n) => setRecibidoTexto(n == null ? "" : String(n))}
-                    />
-                    {BILLETES.filter((b) => b >= total)
-                      .slice(0, 3)
-                      .map((b) => (
-                        <Boton
-                          key={b}
-                          type="button"
-                          variante="secundario"
-                          className="whitespace-nowrap"
-                          onClick={() => setRecibidoTexto(String(b))}
-                        >
-                          {formatearPesos(b)}
-                        </Boton>
-                      ))}
-                  </div>
+                  <Campo etiqueta="Recibido (opcional, para calcular el cambio)" className="block">
+                    <div className="flex gap-2">
+                      <EntradaPesos
+                        max={100_000_000}
+                        id="recibido"
+                        className="flex-1"
+                        valor={numeroDe(recibidoTexto)}
+                        onCambio={(n) => setRecibidoTexto(n == null ? "" : String(n))}
+                      />
+                      {BILLETES.filter((b) => b >= total)
+                        .slice(0, 3)
+                        .map((b) => (
+                          <Boton
+                            key={b}
+                            type="button"
+                            variante="secundario"
+                            className="whitespace-nowrap"
+                            onClick={() => setRecibidoTexto(String(b))}
+                          >
+                            {formatearPesos(b)}
+                          </Boton>
+                        ))}
+                    </div>
+                  </Campo>
                   {recibidoInvalido && <p className="mt-2 text-sm text-red-700">Escriba un valor en pesos</p>}
                   {recibido != null && !recibidoInvalido && (
                     <p

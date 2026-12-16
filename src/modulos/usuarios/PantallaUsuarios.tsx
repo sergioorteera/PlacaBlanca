@@ -21,10 +21,11 @@ import {
   Celda,
   Dialogo,
   Encabezado,
+  Entrada,
   Insignia,
   Tabla,
   claseEntrada,
-  erroresPorCampo,
+  erroresDe,
   mensajeError,
 } from "@/ui/componentes";
 
@@ -96,7 +97,7 @@ function DialogoNuevo({ onCerrar }: { onCerrar: () => void }) {
   const sesion = useSesion();
   const qc = useQueryClient();
   const [datos, setDatos] = useState<NuevoUsuarioForm>({ nombre: "", usuario: "", clave: "", rol: "cajero" });
-  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [intentado, setIntentado] = useState(false);
   const crear = useMutation({
     mutationFn: (u: NuevoUsuarioForm) => crearUsuario(sesion, u),
     onSuccess: () => {
@@ -104,10 +105,12 @@ function DialogoNuevo({ onCerrar }: { onCerrar: () => void }) {
       onCerrar();
     },
   });
+  // Después del primer intento de guardar, los errores se actualizan mientras se corrige.
+  const errores = intentado ? erroresDe(esquemaNuevoUsuario.safeParse(datos)) : {};
   const enviar = (e: FormEvent) => {
     e.preventDefault();
+    setIntentado(true);
     const r = esquemaNuevoUsuario.safeParse(datos);
-    setErrores(r.success ? {} : erroresPorCampo(r.error.issues));
     if (r.success) crear.mutate(r.data);
   };
   const campo = (k: "nombre" | "usuario" | "clave") => ({
@@ -120,13 +123,13 @@ function DialogoNuevo({ onCerrar }: { onCerrar: () => void }) {
     <Dialogo titulo="Nuevo usuario" abierto onCerrar={onCerrar}>
       <form onSubmit={enviar}>
         <Campo etiqueta="Nombre completo" error={errores.nombre}>
-          <input maxLength={60} {...campo("nombre")} autoFocus />
+          <Entrada maxLength={60} {...campo("nombre")} autoFocus />
         </Campo>
         <Campo etiqueta="Usuario para ingresar" error={errores.usuario}>
-          <input maxLength={30} {...campo("usuario")} autoComplete="off" />
+          <Entrada maxLength={30} {...campo("usuario")} autoComplete="off" />
         </Campo>
         <Campo etiqueta="Clave inicial (la persona puede cambiarla después)" error={errores.clave}>
-          <input maxLength={64} type="password" {...campo("clave")} autoComplete="new-password" />
+          <Entrada maxLength={64} type="password" {...campo("clave")} autoComplete="new-password" />
         </Campo>
         <SelectorRol valor={datos.rol} onCambio={(rol) => setDatos((d) => ({ ...d, rol }))} />
         {crear.error && <Aviso tipo="error">{mensajeError(crear.error)}</Aviso>}
@@ -171,7 +174,7 @@ function DialogoEditar({ usuario, onCerrar }: { usuario: Usuario; onCerrar: () =
         }}
       >
         <Campo etiqueta="Nombre completo" error={errorNombre ?? undefined}>
-          <input
+          <Entrada
             maxLength={60}
             className={claseEntrada}
             value={nombre}
@@ -225,7 +228,7 @@ function DialogoClave({ usuario, onCerrar }: { usuario: Usuario; onCerrar: () =>
           }}
         >
           <Campo etiqueta="Clave nueva (mínimo 4 caracteres)">
-            <input
+            <Entrada
               maxLength={64}
               type="password"
               className={claseEntrada}

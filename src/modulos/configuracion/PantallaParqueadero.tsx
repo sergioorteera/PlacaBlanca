@@ -9,9 +9,10 @@ import {
   Boton,
   Campo,
   Encabezado,
+  Entrada,
   Tarjeta,
   claseEntrada,
-  erroresPorCampo,
+  erroresDe,
   mensajeError,
 } from "@/ui/componentes";
 import { validarNitOCedula } from "@/core/validacion/colombia";
@@ -35,7 +36,7 @@ function Formulario({ inicial }: { inicial: DatosParqueaderoForm }) {
     leyenda_recibo: inicial.leyenda_recibo,
     minutos_bloqueo: inicial.minutos_bloqueo,
   });
-  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [intentado, setIntentado] = useState(false);
   const guardar = useMutation({
     mutationFn: (d: DatosParqueaderoForm) => guardarDatosParqueadero(sesion, d),
     onSuccess: () => qc.invalidateQueries({ queryKey: claves.parqueadero }),
@@ -45,10 +46,12 @@ function Formulario({ inicial }: { inicial: DatosParqueaderoForm }) {
     guardar.reset();
     setDatos((d) => ({ ...d, [k]: v }));
   };
+  // Después del primer intento de guardar, los errores se actualizan mientras se corrige.
+  const errores = intentado ? erroresDe(esquemaParqueadero.safeParse(datos)) : {};
   const enviar = (e: FormEvent) => {
     e.preventDefault();
+    setIntentado(true);
     const r = esquemaParqueadero.safeParse(datos);
-    setErrores(r.success ? {} : erroresPorCampo(r.error.issues));
     if (r.success) guardar.mutate(r.data);
   };
   const texto = (k: keyof DatosParqueaderoForm, maxLength: number) => ({
@@ -69,7 +72,7 @@ function Formulario({ inicial }: { inicial: DatosParqueaderoForm }) {
       />
       <Tarjeta titulo="Negocio">
         <Campo etiqueta="Nombre" error={errores.nombre}>
-          <input {...texto("nombre", 60)} />
+          <Entrada {...texto("nombre", 60)} />
         </Campo>
         <div className="grid grid-cols-2 gap-4">
           <Campo etiqueta="NIT o cédula" error={errores.nit}>
@@ -86,10 +89,10 @@ function Formulario({ inicial }: { inicial: DatosParqueaderoForm }) {
           </Campo>
         </div>
         <Campo etiqueta="Dirección" error={errores.direccion}>
-          <input {...texto("direccion", 120)} />
+          <Entrada {...texto("direccion", 120)} />
         </Campo>
         <Campo etiqueta="Leyenda al final del recibo" error={errores.leyenda_recibo}>
-          <input {...texto("leyenda_recibo", 200)} />
+          <Entrada {...texto("leyenda_recibo", 200)} />
         </Campo>
       </Tarjeta>
       <Tarjeta titulo="Seguridad">

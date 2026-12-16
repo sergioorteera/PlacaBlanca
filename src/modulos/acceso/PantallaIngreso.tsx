@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { Aviso, Boton, Campo, claseEntrada, mensajeError } from "@/ui/componentes";
+import { Aviso, Boton, Campo, Entrada, claseEntrada, mensajeError } from "@/ui/componentes";
 import { useIniciarSesion } from "./sesion";
 
 export function MarcoAcceso({ titulo, children }: { titulo: string; children: React.ReactNode }) {
@@ -29,7 +29,7 @@ export function PantallaIngreso({ aviso }: { aviso?: string }) {
       {aviso && !ingresar.error && <Aviso tipo="exito">{aviso}</Aviso>}
       <form onSubmit={enviar} className="mt-3">
         <Campo etiqueta="Usuario">
-          <input
+          <Entrada
             maxLength={30}
             className={claseEntrada}
             value={usuario}
@@ -39,7 +39,7 @@ export function PantallaIngreso({ aviso }: { aviso?: string }) {
           />
         </Campo>
         <Campo etiqueta="Clave">
-          <input
+          <Entrada
             maxLength={64}
             type="password"
             className={claseEntrada}

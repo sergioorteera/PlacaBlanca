@@ -30,8 +30,9 @@ import {
   Boton,
   Campo,
   Dialogo,
+  Entrada,
   claseEntrada,
-  erroresPorCampo,
+  erroresDe,
   mensajeError,
 } from "@/ui/componentes";
 import { EntradaDocumento, EntradaPesos, EntradaTelefono } from "@/ui/entradas";
@@ -79,7 +80,7 @@ export function DialogoVenta({
         }
       : null,
   );
-  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [intentado, setIntentado] = useState(false);
   const [recibidoEfectivo, setRecibidoEfectivo] = useState<number | null>(null);
 
   const tipoId = conocido?.tipo_vehiculo_id ?? null;
@@ -121,15 +122,17 @@ export function DialogoVenta({
       }));
   }
 
+  const validacion = () =>
+    esquemaVenta.safeParse({ ...datos, plan_id: plan?.id ?? "", medio_pago_id: medioId, recibido });
+  // Después del primer intento de cobrar, los errores se actualizan mientras se corrige.
+  const errores = intentado ? erroresDe(validacion()) : {};
+
   const vender = useMutation({
     mutationFn: async () => {
       if (!plan) throw new Error("Elija el plan");
-      const r = esquemaVenta.safeParse({ ...datos, plan_id: plan.id, medio_pago_id: medioId, recibido });
-      if (!r.success) {
-        setErrores(erroresPorCampo(r.error.issues));
-        throw new Error("Revise los datos marcados");
-      }
-      setErrores({});
+      setIntentado(true);
+      const r = validacion();
+      if (!r.success) throw new Error("Revise los datos marcados");
       return venderMensualidad(sesion, turno.id, r.data, plan);
     },
     onSuccess: onVendida,
@@ -150,7 +153,7 @@ export function DialogoVenta({
     >
       <form onSubmit={enviar}>
         <Campo etiqueta="Placa" error={errores.placa ?? errorPlacaPlan ?? undefined}>
-          <input
+          <Entrada
             className={`${claseEntrada} font-mono text-lg tracking-widest uppercase`}
             value={datos.placa}
             disabled={!!renovar}
@@ -164,7 +167,7 @@ export function DialogoVenta({
           />
         </Campo>
         <Campo etiqueta="Nombre del cliente" error={errores.cliente_nombre}>
-          <input
+          <Entrada
             className={claseEntrada}
             value={datos.cliente_nombre}
             maxLength={80}

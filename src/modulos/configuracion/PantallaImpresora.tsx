@@ -1,6 +1,15 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Aviso, Boton, Campo, Encabezado, Tarjeta, claseEntrada, mensajeError } from "@/ui/componentes";
+import {
+  Aviso,
+  Boton,
+  Campo,
+  Encabezado,
+  Entrada,
+  Tarjeta,
+  claseEntrada,
+  mensajeError,
+} from "@/ui/componentes";
 import { EntradaEntero } from "@/ui/entradas";
 import { ahoraIso } from "@/core/fechas";
 import {
@@ -162,7 +171,7 @@ export function PantallaImpresora() {
 
           {(config.conexion === "red" || config.conexion === "archivo") && (
             <Campo etiqueta={AYUDA_DESTINO[config.conexion] ?? "Destino"} error={errorDestino}>
-              <input
+              <Entrada
                 maxLength={120}
                 className={claseEntrada}
                 value={config.destino}

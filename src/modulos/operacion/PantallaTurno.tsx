@@ -20,6 +20,7 @@ import {
   Casilla,
   Dialogo,
   Encabezado,
+  Entrada,
   Tarjeta,
   mensajeError,
   numeroDe,
@@ -368,8 +369,9 @@ function MovimientosCaja({ turno }: { turno: Turno }) {
           valor={numeroDe(valorTexto)}
           onCambio={(n) => setValorTexto(n == null ? "" : String(n))}
         />
-        <input
-          className="min-w-48 flex-1 rounded border border-slate-300 px-3 py-2 text-sm"
+        <Entrada
+          contenedor="min-w-48 flex-1"
+          className="w-full rounded border border-slate-300 px-3 py-2 text-sm"
           placeholder={
             tipo === "gasto" ? "Qué se pagó (ej. bolsas de basura)" : "Motivo (ej. a caja fuerte, sencillo)"
           }

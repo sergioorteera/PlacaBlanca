@@ -16,11 +16,13 @@ import {
   Celda,
   Dialogo,
   Encabezado,
+  Entrada,
+  EntradaFecha,
   Insignia,
   Tabla,
   Tarjeta,
   claseEntrada,
-  erroresPorCampo,
+  erroresDe,
   mensajeError,
   numeroDe,
 } from "@/ui/componentes";
@@ -115,7 +117,7 @@ function FormularioGasto() {
   const [categoriaId, setCategoriaId] = useState("");
   const [medioId, setMedioId] = useState("");
   const [soporte, setSoporte] = useState("");
-  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [intentado, setIntentado] = useState(false);
   const [hecho, setHecho] = useState<string | null>(null);
 
   const activas = (categorias.data ?? []).filter((c) => c.activo);
@@ -128,27 +130,26 @@ function FormularioGasto() {
       setDescripcion("");
       setValorTexto("");
       setSoporte("");
+      setIntentado(false);
       refrescar();
     },
   });
 
+  const datos = {
+    descripcion,
+    valor: numeroDe(valorTexto) ?? Number.NaN,
+    categoria_id: categoriaId,
+    medio_pago_id: medioId,
+    soporte,
+  };
+  // Después del primer intento de guardar, los errores se actualizan mientras se corrige.
+  const errores = intentado ? erroresDe(esquemaGasto.safeParse(datos)) : {};
+
   function enviar(e: FormEvent) {
     e.preventDefault();
     setHecho(null);
-    const datos = {
-      descripcion,
-      valor: numeroDe(valorTexto) ?? Number.NaN,
-      categoria_id: categoriaId,
-      medio_pago_id: medioId,
-      soporte,
-    };
-    const r = esquemaGasto.safeParse(datos);
-    if (!r.success) {
-      setErrores(erroresPorCampo(r.error.issues));
-      return;
-    }
-    setErrores({});
-    registrar.mutate(datos);
+    setIntentado(true);
+    if (esquemaGasto.safeParse(datos).success) registrar.mutate(datos);
   }
 
   return (
@@ -156,17 +157,11 @@ function FormularioGasto() {
       <form onSubmit={enviar} noValidate>
         <div className="grid gap-x-4 md:grid-cols-3">
           <Campo etiqueta="Fecha en que se pagó">
-            <input
-              type="date"
-              className={claseEntrada}
-              value={fecha}
-              max={hoy}
-              onChange={(e) => setFecha(e.target.value)}
-            />
+            <EntradaFecha valor={fecha} max={hoy} onCambio={setFecha} />
           </Campo>
           <div className="md:col-span-2">
             <Campo etiqueta="Descripción" error={errores.descripcion}>
-              <input
+              <Entrada
                 className={claseEntrada}
                 value={descripcion}
                 maxLength={120}
@@ -207,7 +202,7 @@ function FormularioGasto() {
             </select>
           </Campo>
           <Campo etiqueta="Soporte (opcional)" error={errores.soporte}>
-            <input
+            <Entrada
               className={claseEntrada}
               value={soporte}
               maxLength={60}
@@ -250,7 +245,7 @@ function DialogoAnularGasto({ gasto, onCerrar }: { gasto: FilaGasto; onCerrar: (
           {formatearFechaHora(gasto.fecha)}. Queda registrado como anulado; no se borra.
         </p>
         <Campo etiqueta="Motivo">
-          <input
+          <Entrada
             className={claseEntrada}
             value={motivo}
             maxLength={120}
@@ -293,8 +288,8 @@ function Categorias() {
           if (nombre.trim()) guardar.mutate({ id: null, nombre, activo: true });
         }}
       >
-        <input
-          className={`${claseEntrada} max-w-xs`}
+        <Entrada
+          contenedor="w-full max-w-xs"
           placeholder="Nueva categoría"
           value={nombre}
           maxLength={40}

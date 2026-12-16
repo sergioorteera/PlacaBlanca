@@ -15,10 +15,11 @@ import {
   Celda,
   Dialogo,
   Encabezado,
+  Entrada,
   Insignia,
   Tabla,
   claseEntrada,
-  erroresPorCampo,
+  erroresDe,
   mensajeError,
 } from "@/ui/componentes";
 import { EntradaEntero, EntradaPesos } from "@/ui/entradas";
@@ -83,7 +84,7 @@ function DialogoPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () => vo
     valor: plan?.valor ?? 0,
     activo: plan ? plan.activo === 1 : true,
   });
-  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [intentado, setIntentado] = useState(false);
   const guardar = useMutation({
     mutationFn: (d: PlanForm) => guardarPlan(sesion, plan?.id ?? null, d),
     onSuccess: () => {
@@ -91,10 +92,12 @@ function DialogoPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () => vo
       onCerrar();
     },
   });
+  // Después del primer intento de guardar, los errores se actualizan mientras se corrige.
+  const errores = intentado ? erroresDe(esquemaPlan.safeParse(datos)) : {};
   const enviar = (e: FormEvent) => {
     e.preventDefault();
+    setIntentado(true);
     const r = esquemaPlan.safeParse(datos);
-    setErrores(r.success ? {} : erroresPorCampo(r.error.issues));
     if (r.success) guardar.mutate(r.data);
   };
 
@@ -102,7 +105,7 @@ function DialogoPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () => vo
     <Dialogo titulo={plan ? `Editar ${plan.nombre}` : "Nuevo plan"} abierto onCerrar={onCerrar}>
       <form onSubmit={enviar}>
         <Campo etiqueta="Nombre" error={errores.nombre}>
-          <input
+          <Entrada
             maxLength={40}
             className={claseEntrada}
             value={datos.nombre}
