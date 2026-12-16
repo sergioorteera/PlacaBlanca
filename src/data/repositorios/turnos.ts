@@ -109,7 +109,7 @@ export async function resumenTurno(turnoId: string) {
     consultar(db.selectNoFrom(efectivoEsperadoSql(turnoId).as("valor"))),
   ]);
   const total = porMedio.reduce((s, m) => s + m.total, 0);
-  // Nequi, tarjeta y demás no entran al cajón: se informan aparte del cuadre de efectivo.
+  // Los otros medios de pago no entran al cajón: se informan aparte del cuadre de efectivo.
   const otrosMedios = porMedio.filter((m) => !m.es_efectivo && m.total > 0);
   return {
     porMedio,

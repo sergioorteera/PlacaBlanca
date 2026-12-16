@@ -41,6 +41,44 @@ function Diferencia({ valor }: { valor: number | null }) {
   );
 }
 
+/** Fecha de apertura y horas del turno; si cerró otro día, la fecha completa del cierre. */
+function HorarioTurno({ abierto, cerrado }: { abierto: string; cerrado: string | null }) {
+  const [diaA, horaA] = formatearFechaHora(abierto).split(" ");
+  const [diaC, horaC] = cerrado ? formatearFechaHora(cerrado).split(" ") : [];
+  return (
+    <>
+      <div>{diaA}</div>
+      <div className="text-xs text-slate-500">
+        {horaA} a {!cerrado ? "sin cerrar" : diaA === diaC ? horaC : `${diaC} ${horaC}`}
+      </div>
+    </>
+  );
+}
+
+/** Retiros, ingresos y gastos del cajón: lo que separa el esperado de base + cobrado en efectivo. */
+function Ajustes({ turno: t }: { turno: FilaTurno }) {
+  if (t.efectivo_esperado == null) return null;
+  const ajuste = t.efectivo_esperado - t.base_inicial - t.cobrado_efectivo;
+  if (ajuste === 0) return null;
+  return (
+    <div className="text-xs text-slate-500">
+      {ajuste < 0 ? "−" : "+"}
+      {formatearPesos(Math.abs(ajuste))} retiros, ingresos y gastos
+    </div>
+  );
+}
+
+/** Un sobrante igual a lo cobrado por otros medios casi siempre es que se contó como efectivo. */
+function PosibleConteoDeOtrosMedios({ turno: t }: { turno: FilaTurno }) {
+  const otros = t.otrosMedios.reduce((s, m) => s + m.total, 0);
+  if (!t.diferencia || t.diferencia <= 0 || t.diferencia !== otros) return null;
+  return (
+    <div className="mt-1 max-w-[11rem] text-xs whitespace-normal text-slate-600">
+      Es igual a lo cobrado por otros medios de pago: probablemente se contó como efectivo.
+    </div>
+  );
+}
+
 /** Lo cobrado por medios que no son efectivo: no está en el cajón y no entra en el cuadre. */
 function OtrosMedios({ medios }: { medios: FilaTurno["otrosMedios"] }) {
   if (medios.length === 0) return <span className="text-slate-400">—</span>;
@@ -89,48 +127,53 @@ export function PantallaCierres() {
         descripcion={`Turnos de todos los cajeros. Faltantes acumulados en la lista: ${formatearPesos(-faltante)}.`}
       />
       <Guia>
-        Aquí ve los turnos de todos los cajeros: cuánto efectivo debía haber en el cajón y cuánto contaron. El
-        cuadre es solo de efectivo; lo cobrado por Nequi, tarjeta u otros medios se muestra aparte en Otros
-        medios y no cuenta como sobrante. Una diferencia negativa es un faltante. Si un cajero se fue sin
-        cerrar su turno, ciérrelo con Cerrar e indique el efectivo que encontró en el cajón.
+        El cuadre es solo del efectivo del cajón: efectivo esperado = base + cobrado en efectivo (más o menos
+        retiros, ingresos y gastos). La diferencia es efectivo contado menos efectivo esperado. Lo cobrado por
+        otros medios de pago va aparte y no hace parte del cuadre. Si un cajero se fue sin cerrar su turno,
+        ciérrelo con Cerrar e indique el efectivo que encontró en el cajón.
       </Guia>
       {(turnos.error ?? reimprimir.error) && (
         <Aviso tipo="error">{mensajeError(turnos.error ?? reimprimir.error)}</Aviso>
       )}
       <Tabla
         columnas={[
-          "Cierre",
-          "Cajero",
-          "Apertura",
-          "Cierre",
+          "Cierre y cajero",
+          "Turno",
           "Base",
+          "Cobrado en efectivo",
           "Efectivo esperado",
           "Efectivo contado",
           "Diferencia",
-          "Otros medios",
+          "Otros medios de pago",
           "",
         ]}
       >
         {turnos.data?.map((t) => (
           <tr key={t.id}>
-            <Celda>{t.consecutivo_cierre ?? <Insignia tono="azul">Abierto</Insignia>}</Celda>
             <Celda>
-              {t.cajero}
+              <div className="whitespace-nowrap">
+                {t.consecutivo_cierre ?? <Insignia tono="azul">Abierto</Insignia>}
+              </div>
+              <div className="text-xs text-slate-500">{t.cajero}</div>
               {t.cerrado_por_nombre && t.cerrado_por !== t.usuario_id && (
                 <div className="text-xs text-slate-500">cerró {t.cerrado_por_nombre}</div>
               )}
             </Celda>
-            <Celda>{formatearFechaHora(t.abierto_en)}</Celda>
-            <Celda>{t.cerrado_en ? formatearFechaHora(t.cerrado_en) : "—"}</Celda>
+            <Celda className="whitespace-nowrap">
+              <HorarioTurno abierto={t.abierto_en} cerrado={t.cerrado_en} />
+            </Celda>
             <Celda className="whitespace-nowrap">{formatearPesos(t.base_inicial)}</Celda>
+            <Celda className="whitespace-nowrap">{formatearPesos(t.cobrado_efectivo)}</Celda>
             <Celda className="whitespace-nowrap">
               {t.efectivo_esperado != null ? formatearPesos(t.efectivo_esperado) : "—"}
+              <Ajustes turno={t} />
             </Celda>
             <Celda className="whitespace-nowrap">
               {t.efectivo_contado != null ? formatearPesos(t.efectivo_contado) : "—"}
             </Celda>
             <Celda className="whitespace-nowrap">
               <Diferencia valor={t.diferencia} />
+              <PosibleConteoDeOtrosMedios turno={t} />
             </Celda>
             <Celda className="whitespace-nowrap">
               <OtrosMedios medios={t.otrosMedios} />
@@ -224,8 +267,8 @@ function DialogoCerrarAjeno({
           {resumen.data && resumen.data.totalOtrosMedios > 0 && (
             <>
               {" "}
-              Además se cobraron {formatearPesos(resumen.data.totalOtrosMedios)} por otros medios (
-              {resumen.data.otrosMedios.map((m) => m.nombre).join(", ")}), que no están en el cajón.
+              Además se cobraron {formatearPesos(resumen.data.totalOtrosMedios)} por otros medios de pago, que
+              no están en el cajón.
             </>
           )}
         </p>

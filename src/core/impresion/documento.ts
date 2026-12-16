@@ -89,8 +89,11 @@ export function vistaPrevia(lineas: Linea[], ancho: AnchoPapel): string {
   for (const l of lineas) {
     switch (l.tipo) {
       case "texto": {
-        const c = columnas(ancho, l.tamano ?? 1);
-        for (const r of partirTexto(l.texto, c)) salida.push(alinear(r, l.alineacion, c));
+        const tamano = l.tamano ?? 1;
+        // La letra grande ocupa el doble de ancho en el papel: en pantalla se separan las letras
+        // para que mida lo mismo y se alinee sobre todo el ancho, como en la impresora.
+        for (const r of partirTexto(l.texto, columnas(ancho, tamano)))
+          salida.push(alinear(tamano > 1 ? r.split("").join(" ") : r, l.alineacion, cols));
         break;
       }
       case "barras":

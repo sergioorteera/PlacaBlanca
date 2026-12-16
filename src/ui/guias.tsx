@@ -59,9 +59,9 @@ export function Guia({ children, pasos }: { children?: ReactNode; pasos?: ReactN
         i
       </span>
       <div className="min-w-0 flex-1 leading-relaxed">
-        {children && <div className="max-w-[70ch]">{children}</div>}
+        {children && <div>{children}</div>}
         {pasos && (
-          <ol className="mt-1.5 max-w-[70ch] list-decimal space-y-0.5 pl-5 marker:font-semibold marker:text-slate-500">
+          <ol className="mt-1.5 list-decimal space-y-0.5 pl-5 marker:font-semibold marker:text-slate-500">
             {pasos.map((p, i) => (
               <li key={i}>{p}</li>
             ))}

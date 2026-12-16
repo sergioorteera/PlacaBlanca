@@ -99,7 +99,11 @@ describe("caja", () => {
     const t = await cerrarTurno(cajero, turnoId, 53_000, { "50000": 1, "2000": 1, "1000": 1 });
     expect(t).toMatchObject({ efectivo_esperado: 53_000, diferencia: 0 });
     const [fila] = await listarTurnos();
-    expect(fila).toMatchObject({ diferencia: 0, otrosMedios: [{ nombre: "Nequi", total: 6_000 }] });
+    expect(fila).toMatchObject({
+      diferencia: 0,
+      cobrado_efectivo: 3_000,
+      otrosMedios: [{ nombre: "Nequi", total: 6_000 }],
+    });
   });
 
   it("un turno sin otros medios no muestra nada aparte", async () => {

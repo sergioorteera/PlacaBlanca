@@ -54,8 +54,15 @@ export function listarTurnos(limite = 200) {
       .leftJoin("usuarios as cp", "cp.id", "t.cerrado_por")
       .selectAll("t")
       .select(["u.nombre as cajero", "cp.nombre as cerrado_por_nombre"])
-      // Lo cobrado por medios que no son efectivo (Nequi, tarjeta…): no va en el cajón, por eso
-      // se muestra aparte del cuadre de efectivo.
+      // Lo cobrado en efectivo en el turno: con la base explica el efectivo esperado.
+      .select(
+        sql<number>`(
+          SELECT coalesce(sum(p.valor), 0) FROM pagos p JOIN medios_pago m ON m.id = p.medio_pago_id
+          WHERE p.turno_id = t.id AND p.estado = 'valido' AND m.es_efectivo = 1
+        )`.as("cobrado_efectivo"),
+      )
+      // Lo cobrado por otros medios de pago: no va en el cajón, por eso se muestra aparte del
+      // cuadre de efectivo.
       .select(
         sql<string | null>`(
           SELECT json_group_array(json_object('nombre', m.nombre, 'total', x.total))
