@@ -25,8 +25,8 @@ import {
   claseEntrada,
   erroresPorCampo,
   mensajeError,
-  numeroDe,
 } from "@/ui/componentes";
+import { EntradaEntero, EntradaPesos } from "@/ui/entradas";
 
 const claveTarifas = ["tarifas"] as const;
 
@@ -168,11 +168,8 @@ function DialogoTarifa({
 
   const poner = <K extends keyof Borrador>(k: K, v: Borrador[K]) => setB((x) => ({ ...x, [k]: v }));
   const pesos = (k: "valor_minuto" | "valor_hora" | "valor_fraccion" | "valor_plena" | "cobro_minimo") => ({
-    type: "number",
-    min: 0,
-    className: claseEntrada,
-    value: b[k],
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => poner(k, numeroDe(e.target.value) ?? 0),
+    valor: b[k],
+    onCambio: (n: number | null) => poner(k, n ?? 0),
   });
 
   const enviar = (e: FormEvent) => {
@@ -201,26 +198,24 @@ function DialogoTarifa({
 
         {b.modalidad === "minuto" && (
           <Campo etiqueta="Valor por minuto" error={errores.valor_minuto}>
-            <input {...pesos("valor_minuto")} autoFocus />
+            <EntradaPesos {...pesos("valor_minuto")} autoFocus />
           </Campo>
         )}
         {b.modalidad === "hora_fraccion" && (
           <div className="grid grid-cols-3 gap-3">
             <Campo etiqueta="Primera hora" error={errores.valor_hora}>
-              <input {...pesos("valor_hora")} autoFocus />
+              <EntradaPesos {...pesos("valor_hora")} autoFocus />
             </Campo>
             <Campo etiqueta="Fracción (min)" error={errores.minutos_fraccion}>
-              <input
-                type="number"
-                min={1}
+              <EntradaEntero
                 max={60}
-                className={claseEntrada}
-                value={b.minutos_fraccion}
-                onChange={(e) => poner("minutos_fraccion", numeroDe(e.target.value) ?? 0)}
+                sufijo="min"
+                valor={b.minutos_fraccion}
+                onCambio={(n) => poner("minutos_fraccion", n ?? 0)}
               />
             </Campo>
             <Campo etiqueta="Valor fracción" error={errores.valor_fraccion}>
-              <input {...pesos("valor_fraccion")} />
+              <EntradaPesos {...pesos("valor_fraccion")} />
             </Campo>
           </div>
         )}
@@ -237,33 +232,25 @@ function DialogoTarifa({
               </select>
             </Campo>
             <Campo etiqueta="Valor del bloque" error={errores.valor_plena}>
-              <input {...pesos("valor_plena")} autoFocus />
+              <EntradaPesos {...pesos("valor_plena")} autoFocus />
             </Campo>
           </div>
         )}
 
         <div className="grid grid-cols-3 gap-3">
           <Campo etiqueta="Minutos de gracia" error={errores.minutos_gracia}>
-            <input
-              type="number"
-              min={0}
-              className={claseEntrada}
-              value={b.minutos_gracia}
-              onChange={(e) => poner("minutos_gracia", numeroDe(e.target.value) ?? 0)}
+            <EntradaEntero
+              max={60}
+              sufijo="min"
+              valor={b.minutos_gracia}
+              onCambio={(n) => poner("minutos_gracia", n ?? 0)}
             />
           </Campo>
           <Campo etiqueta="Cobro mínimo" error={errores.cobro_minimo}>
-            <input {...pesos("cobro_minimo")} />
+            <EntradaPesos {...pesos("cobro_minimo")} />
           </Campo>
           <Campo etiqueta="Tope por día" error={errores.tope_dia}>
-            <input
-              type="number"
-              min={0}
-              placeholder="Sin tope"
-              className={claseEntrada}
-              value={b.tope_dia ?? ""}
-              onChange={(e) => poner("tope_dia", numeroDe(e.target.value))}
-            />
+            <EntradaPesos placeholder="Sin tope" valor={b.tope_dia} onCambio={(n) => poner("tope_dia", n)} />
           </Campo>
         </div>
 
@@ -275,13 +262,7 @@ function DialogoTarifa({
         {b.nocturna && (
           <div className="grid grid-cols-3 gap-3">
             <Campo etiqueta="Valor nocturno" error={errores.valor_nocturno}>
-              <input
-                type="number"
-                min={0}
-                className={claseEntrada}
-                value={b.valor_nocturno ?? ""}
-                onChange={(e) => poner("valor_nocturno", numeroDe(e.target.value))}
-              />
+              <EntradaPesos valor={b.valor_nocturno} onCambio={(n) => poner("valor_nocturno", n)} />
             </Campo>
             <Campo etiqueta="Desde" error={errores.hora_inicio_nocturno}>
               <input

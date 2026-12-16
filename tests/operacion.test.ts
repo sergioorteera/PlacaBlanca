@@ -77,7 +77,7 @@ describe("operación de un turno", () => {
     expect(turno.base_inicial).toBe(50_000);
 
     const e1 = await registrarEntrada(cajero, turno.id, { placa: "ABC123", tipo_vehiculo_id: CARRO });
-    const e2 = await registrarEntrada(cajero, turno.id, { placa: "XYZ98D", tipo_vehiculo_id: CARRO });
+    const e2 = await registrarEntrada(cajero, turno.id, { placa: "XYZ987", tipo_vehiculo_id: CARRO });
     expect(e1.consecutivo).toBe("T000001");
     expect(e2.consecutivo).toBe("T000002");
     expect(e1.tarifa_id).not.toBeNull();
@@ -89,7 +89,7 @@ describe("operación de un turno", () => {
 
     // Se busca por tiquete o por placa.
     expect((await buscarParaSalida("T000001")).id).toBe(e1.id);
-    const x = await buscarParaSalida("XYZ98D");
+    const x = await buscarParaSalida("XYZ987");
 
     // 1 h 20 min: primera hora + 2 fracciones.
     const salida = (desde: string, minutos: number) =>

@@ -2,7 +2,8 @@ import { type FormEvent, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { abrirTurno } from "@/data/repositorios/turnos";
 import { useSesion } from "@/modulos/acceso/sesion";
-import { Aviso, Boton, Campo, Tarjeta, claseEntrada, mensajeError, numeroDe } from "@/ui/componentes";
+import { Aviso, Boton, Campo, Tarjeta, mensajeError, numeroDe } from "@/ui/componentes";
+import { EntradaPesos } from "@/ui/entradas";
 
 /** Para operar hay que abrir turno con la base en efectivo que hay en el cajón. */
 export function AbrirTurno() {
@@ -32,14 +33,10 @@ export function AbrirTurno() {
             etiqueta="Base inicial en efectivo"
             error={invalido ? "Escriba un valor en pesos" : undefined}
           >
-            <input
-              className={claseEntrada}
-              type="number"
-              min={0}
-              step={1}
-              value={base}
-              onChange={(e) => setBase(e.target.value)}
+            <EntradaPesos
               autoFocus
+              valor={numeroDe(base)}
+              onCambio={(n) => setBase(n == null ? "" : String(n))}
             />
           </Campo>
           <Boton type="submit" disabled={invalido || abrir.isPending}>

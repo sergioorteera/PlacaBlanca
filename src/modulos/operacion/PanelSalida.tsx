@@ -15,7 +15,8 @@ import type { Parqueadero } from "@/data/repositorios/parqueadero";
 import type { Turno } from "@/data/repositorios/turnos";
 import { useSesion } from "@/modulos/acceso/sesion";
 import { useMediosPago } from "@/modulos/parqueadero/consultas";
-import { Aviso, Boton, Tarjeta, claseEntrada, mensajeError, numeroDe } from "@/ui/componentes";
+import { Aviso, Boton, Tarjeta, mensajeError, numeroDe } from "@/ui/componentes";
+import { EntradaPesos } from "@/ui/entradas";
 import { useRefrescarOperacion } from "./consultas";
 import { claseEntradaPlaca } from "./PanelEntrada";
 import { lineasRecibo, type useDocumentos } from "./documentos";
@@ -224,14 +225,12 @@ export function PanelSalida({
                     Recibido (opcional, para calcular el cambio)
                   </label>
                   <div className="flex gap-2">
-                    <input
+                    <EntradaPesos
+                      max={100_000_000}
                       id="recibido"
-                      className={claseEntrada}
-                      type="number"
-                      min={0}
-                      step={50}
-                      value={recibidoTexto}
-                      onChange={(ev) => setRecibidoTexto(ev.target.value)}
+                      className="flex-1"
+                      valor={numeroDe(recibidoTexto)}
+                      onCambio={(n) => setRecibidoTexto(n == null ? "" : String(n))}
                     />
                     {BILLETES.filter((b) => b >= total)
                       .slice(0, 3)

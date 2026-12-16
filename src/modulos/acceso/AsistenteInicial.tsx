@@ -13,16 +13,8 @@ import {
 import { formatearPesos } from "@/core/dinero";
 import { completarAsistente, omitirAsistente } from "@/data/repositorios/parqueadero";
 import { claves, useParqueadero, useTiposVehiculo } from "@/modulos/parqueadero/consultas";
-import {
-  Aviso,
-  Boton,
-  Campo,
-  Casilla,
-  claseEntrada,
-  erroresPorCampo,
-  mensajeError,
-  numeroDe,
-} from "@/ui/componentes";
+import { Aviso, Boton, Campo, Casilla, claseEntrada, erroresPorCampo, mensajeError } from "@/ui/componentes";
+import { EntradaDocumento, EntradaEntero, EntradaPesos, EntradaTelefono } from "@/ui/entradas";
 import { useSesion } from "./sesion";
 
 type Vehiculo = DatosAsistente["vehiculos"][number];
@@ -140,19 +132,17 @@ export function AsistenteInicial() {
             </Campo>
             <div className="grid gap-x-4 md:grid-cols-2">
               <Campo etiqueta="NIT o cédula (opcional)" error={errores.nit}>
-                <input
-                  className={claseEntrada}
-                  value={datos.nit}
-                  maxLength={20}
-                  onChange={(e) => setDatos({ ...datos, nit: e.target.value })}
+                <EntradaDocumento
+                  largoMaximo={12}
+                  placeholder="900123456-8"
+                  valor={datos.nit}
+                  onCambio={(nit) => setDatos({ ...datos, nit })}
                 />
               </Campo>
               <Campo etiqueta="Teléfono (opcional)" error={errores.telefono}>
-                <input
-                  className={claseEntrada}
-                  value={datos.telefono}
-                  maxLength={40}
-                  onChange={(e) => setDatos({ ...datos, telefono: e.target.value })}
+                <EntradaTelefono
+                  valor={datos.telefono}
+                  onCambio={(telefono) => setDatos({ ...datos, telefono })}
                 />
               </Campo>
             </div>
@@ -198,50 +188,30 @@ export function AsistenteInicial() {
                     <>
                       <div className="grid gap-x-3 md:grid-cols-4">
                         <Campo etiqueta="Cupos" error={errores[`${i}.cupos`]}>
-                          <input
-                            type="number"
-                            min={0}
-                            step={1}
-                            className={claseEntrada}
-                            value={v.cupos}
-                            onChange={(e) => cambiarVehiculo(i, { cupos: numeroDe(e.target.value) ?? 0 })}
+                          <EntradaEntero
+                            max={10_000}
+                            valor={v.cupos}
+                            onCambio={(n) => cambiarVehiculo(i, { cupos: n ?? 0 })}
                           />
                         </Campo>
                         <Campo etiqueta="Primera hora" error={errores[`${i}.valor_hora`]}>
-                          <input
-                            type="number"
-                            min={0}
-                            step={1}
-                            className={claseEntrada}
-                            value={v.valor_hora}
-                            onChange={(e) =>
-                              cambiarVehiculo(i, { valor_hora: numeroDe(e.target.value) ?? 0 })
-                            }
+                          <EntradaPesos
+                            valor={v.valor_hora}
+                            onCambio={(n) => cambiarVehiculo(i, { valor_hora: n ?? 0 })}
                           />
                         </Campo>
                         <Campo etiqueta="Fracción de (min)" error={errores[`${i}.minutos_fraccion`]}>
-                          <input
-                            type="number"
-                            min={1}
+                          <EntradaEntero
                             max={60}
-                            step={1}
-                            className={claseEntrada}
-                            value={v.minutos_fraccion}
-                            onChange={(e) =>
-                              cambiarVehiculo(i, { minutos_fraccion: numeroDe(e.target.value) ?? 0 })
-                            }
+                            sufijo="min"
+                            valor={v.minutos_fraccion}
+                            onCambio={(n) => cambiarVehiculo(i, { minutos_fraccion: n ?? 0 })}
                           />
                         </Campo>
                         <Campo etiqueta="Valor fracción" error={errores[`${i}.valor_fraccion`]}>
-                          <input
-                            type="number"
-                            min={0}
-                            step={1}
-                            className={claseEntrada}
-                            value={v.valor_fraccion}
-                            onChange={(e) =>
-                              cambiarVehiculo(i, { valor_fraccion: numeroDe(e.target.value) ?? 0 })
-                            }
+                          <EntradaPesos
+                            valor={v.valor_fraccion}
+                            onCambio={(n) => cambiarVehiculo(i, { valor_fraccion: n ?? 0 })}
                           />
                         </Campo>
                       </div>

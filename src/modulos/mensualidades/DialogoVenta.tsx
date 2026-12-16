@@ -5,7 +5,14 @@ import { formatearPesos } from "@/core/dinero";
 import { ahoraIso } from "@/core/fechas";
 import { type VentaForm, esquemaVenta } from "@/core/mensualidades/esquemas";
 import { formatearFecha, inicioDelDia, periodoNuevo, ultimoDia } from "@/core/mensualidades/vigencia";
-import { normalizarPlaca, validarPlaca } from "@/core/operacion/placas";
+import { LARGO_PLACA, normalizarPlaca, validarPlaca, validarPlacaParaTipo } from "@/core/operacion/placas";
+import {
+  LARGO_DOCUMENTO,
+  TIPOS_DOCUMENTO,
+  TIPOS_DOCUMENTO_CORTO,
+  type TipoDocumento,
+  tiposDocumento,
+} from "@/core/validacion/colombia";
 import {
   type DatosPlaca,
   type FilaMensualidad,
@@ -25,8 +32,8 @@ import {
   claseEntrada,
   erroresPorCampo,
   mensajeError,
-  numeroDe,
 } from "@/ui/componentes";
+import { EntradaDocumento, EntradaPesos, EntradaTelefono } from "@/ui/entradas";
 
 export function DialogoVenta({
   turno,
@@ -50,6 +57,7 @@ export function DialogoVenta({
   const [datos, setDatos] = useState<VentaForm>({
     placa: renovar?.placa ?? "",
     cliente_nombre: renovar?.cliente ?? "",
+    cliente_tipo_documento: renovar?.tipo_documento ?? "CC",
     cliente_documento: renovar?.documento ?? "",
     cliente_telefono: renovar?.telefono ?? "",
     plan_id: renovar?.plan_id ?? "",
@@ -63,6 +71,7 @@ export function DialogoVenta({
           tipo_vehiculo_id: renovar.tipo_vehiculo_id,
           cliente_id: renovar.cliente_id,
           cliente_nombre: renovar.cliente,
+          cliente_tipo_documento: renovar.tipo_documento,
           cliente_documento: renovar.documento,
           cliente_telefono: renovar.telefono,
           fin: renovar.fin,
@@ -70,7 +79,7 @@ export function DialogoVenta({
       : null,
   );
   const [errores, setErrores] = useState<Record<string, string>>({});
-  const [recibidoTexto, setRecibidoTexto] = useState("");
+  const [recibidoEfectivo, setRecibidoEfectivo] = useState<number | null>(null);
 
   const tipoId = conocido?.tipo_vehiculo_id ?? null;
   const opciones = (planes.data ?? []).filter(
@@ -81,7 +90,10 @@ export function DialogoVenta({
     opciones.find((p) => p.id === datos.plan_id) ?? (opciones.length === 1 ? opciones[0] : undefined);
   const medioId = datos.medio_pago_id || activosMedios[0]?.id || "";
   const medio = activosMedios.find((m) => m.id === medioId);
-  const recibido = medio?.es_efectivo ? numeroDe(recibidoTexto) : null;
+  const recibido = medio?.es_efectivo ? recibidoEfectivo : null;
+  const placaNormal = normalizarPlaca(String(datos.placa));
+  // La placa debe tener la forma del tipo de vehículo del plan: un plan de moto pide placa de moto.
+  const errorPlacaPlan = plan && placaNormal ? validarPlacaParaTipo(placaNormal, plan.tipo_vehiculo) : null;
   const periodo = plan ? periodoNuevo(ahoraIso(), plan.dias, conocido?.fin ?? null) : null;
 
   /** Al salir del campo de la placa se traen los datos que ya se conocen del cliente. */
@@ -94,7 +106,12 @@ export function DialogoVenta({
       setDatos((x) => ({
         ...x,
         cliente_nombre: x.cliente_nombre || d.cliente_nombre || "",
-        cliente_documento: x.cliente_documento || d.cliente_documento || "",
+        ...(x.cliente_documento || !d.cliente_documento
+          ? {}
+          : {
+              cliente_documento: d.cliente_documento,
+              cliente_tipo_documento: d.cliente_tipo_documento ?? "CC",
+            }),
         cliente_telefono: x.cliente_telefono || d.cliente_telefono || "",
       }));
   }
@@ -127,7 +144,7 @@ export function DialogoVenta({
       onCerrar={onCerrar}
     >
       <form onSubmit={enviar}>
-        <Campo etiqueta="Placa" error={errores.placa}>
+        <Campo etiqueta="Placa" error={errores.placa ?? errorPlacaPlan ?? undefined}>
           <input
             className={`${claseEntrada} font-mono text-lg tracking-widest uppercase`}
             value={datos.placa}
@@ -138,29 +155,51 @@ export function DialogoVenta({
             }}
             onBlur={() => void buscarPlaca()}
             autoFocus={!renovar}
-            maxLength={12}
+            maxLength={LARGO_PLACA + 2}
           />
         </Campo>
         <Campo etiqueta="Nombre del cliente" error={errores.cliente_nombre}>
           <input
             className={claseEntrada}
             value={datos.cliente_nombre}
+            maxLength={80}
+            autoComplete="off"
             onChange={(e) => setDatos((d) => ({ ...d, cliente_nombre: e.target.value }))}
           />
         </Campo>
-        <div className="grid grid-cols-2 gap-4">
-          <Campo etiqueta="Documento" error={errores.cliente_documento}>
-            <input
+        <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-3">
+          <Campo etiqueta="Tipo de documento">
+            <select
               className={claseEntrada}
-              value={datos.cliente_documento}
-              onChange={(e) => setDatos((d) => ({ ...d, cliente_documento: e.target.value }))}
+              value={datos.cliente_tipo_documento}
+              onChange={(e) =>
+                setDatos((d) => ({
+                  ...d,
+                  cliente_tipo_documento: e.target.value as TipoDocumento,
+                  cliente_documento: "",
+                }))
+              }
+            >
+              {tiposDocumento.map((t) => (
+                <option key={t} value={t} title={TIPOS_DOCUMENTO[t]}>
+                  {TIPOS_DOCUMENTO_CORTO[t]}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo etiqueta="Número (opcional)" error={errores.cliente_documento}>
+            <EntradaDocumento
+              largoMaximo={LARGO_DOCUMENTO[datos.cliente_tipo_documento]}
+              conLetras={datos.cliente_tipo_documento === "PA"}
+              placeholder={datos.cliente_tipo_documento === "NIT" ? "900123456-8" : undefined}
+              valor={datos.cliente_documento}
+              onCambio={(v) => setDatos((d) => ({ ...d, cliente_documento: v }))}
             />
           </Campo>
-          <Campo etiqueta="Teléfono" error={errores.cliente_telefono}>
-            <input
-              className={claseEntrada}
-              value={datos.cliente_telefono}
-              onChange={(e) => setDatos((d) => ({ ...d, cliente_telefono: e.target.value }))}
+          <Campo etiqueta="Teléfono (opcional)" error={errores.cliente_telefono}>
+            <EntradaTelefono
+              valor={datos.cliente_telefono}
+              onCambio={(v) => setDatos((d) => ({ ...d, cliente_telefono: v }))}
             />
           </Campo>
         </div>
@@ -214,14 +253,7 @@ export function DialogoVenta({
         </div>
         {medio?.es_efectivo ? (
           <Campo etiqueta="Recibido (opcional, para calcular el cambio)" error={errores.recibido}>
-            <input
-              className={claseEntrada}
-              type="number"
-              min={0}
-              step={1}
-              value={recibidoTexto}
-              onChange={(e) => setRecibidoTexto(e.target.value)}
-            />
+            <EntradaPesos max={100_000_000} valor={recibidoEfectivo} onCambio={setRecibidoEfectivo} />
           </Campo>
         ) : null}
         {plan && recibido != null && Number.isInteger(recibido) && (
@@ -237,7 +269,7 @@ export function DialogoVenta({
           <Boton type="button" variante="secundario" onClick={onCerrar}>
             Cancelar
           </Boton>
-          <Boton type="submit" disabled={!plan || faltaEfectivo || vender.isPending}>
+          <Boton type="submit" disabled={!plan || faltaEfectivo || !!errorPlacaPlan || vender.isPending}>
             {plan ? `Cobrar ${formatearPesos(plan.valor)}` : "Cobrar"}
           </Boton>
         </AccionesDialogo>

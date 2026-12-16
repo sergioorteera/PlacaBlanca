@@ -4,6 +4,7 @@
  */
 import { type DetalleCobro, calcularCobro } from "@/core/operacion/cobro";
 import { ahoraIso } from "@/core/fechas";
+import { validarPlacaParaTipo } from "@/core/operacion/placas";
 import { nuevoId } from "@/core/ids";
 import { type Sesion, exigir } from "@/core/permisos";
 import { db, consultar, enTransaccion } from "@/data/base/sql";
@@ -140,6 +141,12 @@ export interface NuevaEntrada {
 
 export async function registrarEntrada(sesion: Sesion | null, turnoId: string, entrada: NuevaEntrada) {
   const s = exigir(sesion, "operar");
+  const [tipo] = await consultar(
+    db.selectFrom("tipos_vehiculo").select("nombre").where("id", "=", entrada.tipo_vehiculo_id),
+  );
+  if (!tipo) throw new Error("El tipo de vehículo no existe");
+  const errorPlaca = validarPlacaParaTipo(entrada.placa, tipo.nombre);
+  if (errorPlaca) throw new Error(errorPlaca);
   const id = nuevoId();
   const ahora = ahoraIso();
   const [tarifa, mensualidad] = await Promise.all([

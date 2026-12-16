@@ -111,6 +111,7 @@ export function PantallaOperacion() {
       <div className="mt-2 mb-3 flex items-end justify-between gap-4">
         <h2 className="text-lg font-semibold">Vehículos dentro ({dentro.data?.length ?? 0})</h2>
         <input
+          maxLength={12}
           className="w-56 rounded border border-slate-300 px-3 py-1.5 text-sm"
           placeholder="Filtrar por placa o tiquete"
           value={filtro}

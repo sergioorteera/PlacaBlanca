@@ -5,7 +5,8 @@
 import { sql } from "kysely";
 import { ahoraIso } from "@/core/fechas";
 import { nuevoId } from "@/core/ids";
-import type { PlanForm, Venta } from "@/core/mensualidades/esquemas";
+import { validarPlacaParaTipo } from "@/core/operacion/placas";
+import { type PlanForm, type Venta, esquemaVenta } from "@/core/mensualidades/esquemas";
 import { periodoNuevo } from "@/core/mensualidades/vigencia";
 import { type Sesion, exigir } from "@/core/permisos";
 import { db, consultar, enTransaccion } from "@/data/base/sql";
@@ -72,6 +73,7 @@ function consultaSuscripciones() {
       "t.nombre as tipo_vehiculo",
       "c.id as cliente_id",
       "c.nombre as cliente",
+      "c.tipo_documento",
       "c.documento",
       "c.telefono",
       "pg.consecutivo_recibo",
@@ -124,6 +126,7 @@ export async function datosPorPlaca(placa: string) {
         "v.tipo_vehiculo_id",
         "v.cliente_id",
         "c.nombre as cliente_nombre",
+        "c.tipo_documento as cliente_tipo_documento",
         "c.documento as cliente_documento",
         "c.telefono as cliente_telefono",
         sql<
@@ -142,8 +145,11 @@ export type DatosPlaca = NonNullable<Awaited<ReturnType<typeof datosPorPlaca>>>;
  * Vende o renueva una mensualidad. El periodo empieza hoy o, si hay una vigente, cuando
  * esta termina. El pago entra al turno abierto de quien vende.
  */
-export async function venderMensualidad(sesion: Sesion | null, turnoId: string, venta: Venta, plan: Plan) {
+export async function venderMensualidad(sesion: Sesion | null, turnoId: string, datos: Venta, plan: Plan) {
   const s = exigir(sesion, "operar");
+  const venta = esquemaVenta.parse(datos);
+  const errorPlaca = validarPlacaParaTipo(venta.placa, plan.tipo_vehiculo);
+  if (errorPlaca) throw new Error(errorPlaca);
   if (!plan.activo) throw new Error("El plan está inactivo");
   if (venta.recibido != null && venta.recibido < plan.valor)
     throw new Error("El efectivo recibido no alcanza");
@@ -166,6 +172,8 @@ export async function venderMensualidad(sesion: Sesion | null, turnoId: string, 
   const pagoId = nuevoId();
   const cliente = {
     nombre: venta.cliente_nombre,
+    // Sin documento, el tipo no dice nada: se deja el que había.
+    tipo_documento: venta.cliente_documento ? venta.cliente_tipo_documento : "",
     documento: venta.cliente_documento,
     telefono: venta.cliente_telefono,
   };
@@ -175,7 +183,12 @@ export async function venderMensualidad(sesion: Sesion | null, turnoId: string, 
   await enTransaccion([
     mismaPersona
       ? db.updateTable("clientes").set(cambiosCliente).where("id", "=", clienteId)
-      : db.insertInto("clientes").values({ id: clienteId, correo: "", ...cliente }),
+      : db.insertInto("clientes").values({
+          id: clienteId,
+          correo: "",
+          ...cliente,
+          tipo_documento: venta.cliente_tipo_documento,
+        }),
     existente
       ? db.updateTable("vehiculos").set({ cliente_id: clienteId }).where("id", "=", vehiculoId)
       : db.insertInto("vehiculos").values({

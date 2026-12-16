@@ -28,6 +28,7 @@ const cajero: Sesion = { usuario_id: "cajero", nombre: "Carlos", usuario: "carlo
 const venta = {
   placa: "ABC123",
   cliente_nombre: "María Pérez",
+  cliente_tipo_documento: "CC" as const,
   cliente_documento: "1061000000",
   cliente_telefono: "3001112233",
   plan_id: "",
@@ -116,7 +117,8 @@ describe("mensualidades", () => {
         ...venta,
         plan_id: p.id,
         cliente_nombre: "Pedro Ruiz",
-        cliente_documento: "999",
+        cliente_tipo_documento: "CC" as const,
+        cliente_documento: "10612345",
         cliente_telefono: "",
       },
       p,
@@ -134,7 +136,8 @@ describe("mensualidades", () => {
         ...venta,
         plan_id: p.id,
         cliente_nombre: "pedro ruiz",
-        cliente_documento: "999",
+        cliente_tipo_documento: "CC" as const,
+        cliente_documento: "10612345",
         cliente_telefono: "",
       },
       p,
@@ -148,8 +151,10 @@ describe("mensualidades", () => {
   it("la mensualidad solo vale para el tipo de vehículo con que se vendió", async () => {
     const p = await plan("Mes moto");
     await venderMensualidad(cajero, turnoId, { ...venta, placa: "ABC12D", plan_id: p.id }, p);
-    const e = await registrarEntrada(cajero, turnoId, { placa: "ABC12D", tipo_vehiculo_id: CARRO });
-    expect(e.suscripcion_id).toBeNull();
+    // Con placa de moto no se puede registrar como carro, así que tampoco usa la mensualidad.
+    await expect(
+      registrarEntrada(cajero, turnoId, { placa: "ABC12D", tipo_vehiculo_id: CARRO }),
+    ).rejects.toThrow(/placas de carro/);
   });
 
   it("con mensualidad vigente la salida no se cobra", async () => {
@@ -171,7 +176,7 @@ describe("mensualidades", () => {
     const moto = await plan("Mes moto");
     await venderMensualidad(cajero, turnoId, { ...venta, plan_id: carro.id }, carro);
     await expect(venderMensualidad(cajero, turnoId, { ...venta, plan_id: moto.id }, moto)).rejects.toThrow(
-      /no corresponde al tipo/,
+      /placas de moto/,
     );
     // Un plan con el valor cambiado en la interfaz lo rechaza la base.
     await expect(
