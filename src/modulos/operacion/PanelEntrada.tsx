@@ -14,7 +14,7 @@ import type { Parqueadero } from "@/data/repositorios/parqueadero";
 import type { Turno } from "@/data/repositorios/turnos";
 import { useSesion } from "@/modulos/acceso/sesion";
 import { useOcupacion, useTiposVehiculo } from "@/modulos/parqueadero/consultas";
-import { Aviso, Boton, Tarjeta, mensajeError } from "@/ui/componentes";
+import { Aviso, Boton, Campo, Entrada, Tarjeta, mensajeError } from "@/ui/componentes";
 import { useRefrescarOperacion } from "./consultas";
 import { lineasTiquete, type useDocumentos } from "./documentos";
 
@@ -120,25 +120,23 @@ export function PanelEntrada({
   return (
     <Tarjeta titulo="Entrada (F2)">
       <form onSubmit={enviar}>
-        <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="placa-entrada">
-          Placa
-        </label>
-        <input
-          id="placa-entrada"
-          ref={refEntrada}
-          className={claseEntradaPlaca}
-          value={texto}
-          onChange={(e) => {
-            setTexto(e.target.value);
-            setTipoElegido(null);
-            setResultado(null);
-          }}
-          placeholder="ABC123"
-          autoComplete="off"
-          autoFocus
-          maxLength={12}
-        />
-        {texto && error && <p className="mt-1 text-sm text-red-700">{error}</p>}
+        <Campo etiqueta="Placa" className="block" error={texto && error ? error : undefined}>
+          <Entrada
+            id="placa-entrada"
+            ref={refEntrada}
+            className={claseEntradaPlaca}
+            value={texto}
+            onChange={(e) => {
+              setTexto(e.target.value);
+              setTipoElegido(null);
+              setResultado(null);
+            }}
+            placeholder="ABC123"
+            autoComplete="off"
+            autoFocus
+            maxLength={10}
+          />
+        </Campo>
 
         <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Tipo de vehículo">
           {activos.map((t) => {

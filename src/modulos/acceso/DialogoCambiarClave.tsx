@@ -1,6 +1,15 @@
 import { type FormEvent, useState } from "react";
 import { cambiarMiClave } from "@/data/repositorios/usuarios";
-import { AccionesDialogo, Aviso, Boton, Campo, Dialogo, claseEntrada, mensajeError } from "@/ui/componentes";
+import {
+  AccionesDialogo,
+  Aviso,
+  Boton,
+  Campo,
+  Dialogo,
+  Entrada,
+  claseEntrada,
+  mensajeError,
+} from "@/ui/componentes";
 import { useMutation } from "@tanstack/react-query";
 import { useSesion } from "./sesion";
 
@@ -36,7 +45,7 @@ export function DialogoCambiarClave({ abierto, onCerrar }: { abierto: boolean; o
       ) : (
         <form onSubmit={enviar}>
           <Campo etiqueta="Clave actual">
-            <input
+            <Entrada
               maxLength={64}
               type="password"
               className={claseEntrada}
@@ -46,7 +55,7 @@ export function DialogoCambiarClave({ abierto, onCerrar }: { abierto: boolean; o
             />
           </Campo>
           <Campo etiqueta="Clave nueva (mínimo 4 caracteres)">
-            <input
+            <Entrada
               maxLength={64}
               type="password"
               className={claseEntrada}
@@ -55,7 +64,7 @@ export function DialogoCambiarClave({ abierto, onCerrar }: { abierto: boolean; o
             />
           </Campo>
           <Campo etiqueta="Repita la clave nueva" error={noCoinciden ? "Las claves no coinciden" : undefined}>
-            <input
+            <Entrada
               maxLength={64}
               type="password"
               className={claseEntrada}

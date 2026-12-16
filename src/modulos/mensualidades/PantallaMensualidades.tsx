@@ -19,7 +19,7 @@ import { useRefrescarOperacion, useTurnoAbierto } from "@/modulos/operacion/cons
 import { useDocumentos } from "@/modulos/operacion/documentos";
 import { VistaDocumento } from "@/modulos/operacion/VistaDocumento";
 import { claves, useMensualidades, useParqueadero } from "@/modulos/parqueadero/consultas";
-import { Aviso, Boton, Celda, Encabezado, Insignia, Tabla, mensajeError } from "@/ui/componentes";
+import { Aviso, Boton, Celda, Encabezado, Entrada, Insignia, Tabla, mensajeError } from "@/ui/componentes";
 import { DialogoVenta } from "./DialogoVenta";
 
 const TONO: Record<EstadoMensualidad, "verde" | "gris" | "azul" | "ambar" | "rojo"> = {
@@ -134,8 +134,9 @@ export function PantallaMensualidades() {
         {pestana("todas", `Todas (${filas.length})`)}
         {pestana("por_vencer", `Por vencer (${cuenta("por_vencer")})`)}
         {pestana("vencida", `Vencidas (${cuenta("vencida")})`)}
-        <input
-          className="ml-auto w-64 rounded border border-slate-300 px-3 py-1.5 text-sm"
+        <Entrada
+          contenedor="ml-auto w-64"
+          className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm"
           placeholder="Buscar por placa o cliente"
           maxLength={40}
           value={buscar}

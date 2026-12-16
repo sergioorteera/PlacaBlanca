@@ -17,6 +17,7 @@ import {
   Campo,
   Celda,
   Encabezado,
+  Entrada,
   Tabla,
   Tarjeta,
   claseEntrada,
@@ -94,8 +95,9 @@ export function PantallaAnulaciones() {
             if (texto.trim()) buscar.mutate();
           }}
         >
-          <input
+          <Entrada
             maxLength={12}
+            contenedor="flex-1"
             className={`${claseEntrada} font-mono uppercase`}
             placeholder="Número de recibo (R000012) o de tiquete (T000034)"
             value={texto}
@@ -136,7 +138,7 @@ export function PantallaAnulaciones() {
               )}
             </p>
             <Campo etiqueta="Motivo">
-              <input
+              <Entrada
                 className={claseEntrada}
                 value={motivo}
                 maxLength={200}
@@ -146,7 +148,7 @@ export function PantallaAnulaciones() {
             </Campo>
             <div className="grid grid-cols-2 gap-4">
               <Campo etiqueta="Usuario del administrador">
-                <input
+                <Entrada
                   maxLength={30}
                   className={claseEntrada}
                   value={usuario}
@@ -155,7 +157,7 @@ export function PantallaAnulaciones() {
                 />
               </Campo>
               <Campo etiqueta="Clave del administrador">
-                <input
+                <Entrada
                   maxLength={64}
                   className={claseEntrada}
                   type="password"

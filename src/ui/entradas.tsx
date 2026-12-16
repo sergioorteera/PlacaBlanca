@@ -6,7 +6,7 @@
 import { type InputHTMLAttributes, useLayoutEffect, useRef } from "react";
 import { formatearPesos } from "@/core/dinero";
 import { validarTelefono } from "@/core/validacion/colombia";
-import { claseEntrada, useAvisoCampo } from "./componentes";
+import { ConAvisos, claseEntrada, useAvisoCampo } from "./campo";
 
 /** Solo los dígitos del texto, sin ceros a la izquierda y como mucho `maxDigitos`. */
 export function digitosDe(texto: string, maxDigitos: number): string {
@@ -117,12 +117,20 @@ export function EntradaPesos({
   max = 10_000_000,
   ...props
 }: Omit<PropsNumero, "max" | "sufijo"> & { max?: number }) {
-  return <CampoDigitos {...props} max={max} miles prefijo="$" sufijo="COP" />;
+  return (
+    <ConAvisos>
+      <CampoDigitos {...props} max={max} miles prefijo="$" sufijo="COP" />
+    </ConAvisos>
+  );
 }
 
 /** Enteros sin signo: cupos, minutos, días, cantidades. */
 export function EntradaEntero(props: PropsNumero) {
-  return <CampoDigitos {...props} miles={false} />;
+  return (
+    <ConAvisos>
+      <CampoDigitos {...props} miles={false} />
+    </ConAvisos>
+  );
 }
 
 type PropsTexto = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type" | "maxLength"> & {
@@ -131,7 +139,15 @@ type PropsTexto = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChang
 };
 
 /** Celular o fijo de Colombia: solo dígitos, hasta 10. */
-export function EntradaTelefono({ valor, onCambio, className = claseEntrada, ...props }: PropsTexto) {
+export function EntradaTelefono(props: PropsTexto) {
+  return (
+    <ConAvisos>
+      <Telefono {...props} />
+    </ConAvisos>
+  );
+}
+
+function Telefono({ valor, onCambio, className = claseEntrada, ...props }: PropsTexto) {
   const avisar = useAvisoCampo();
   return (
     <input
@@ -157,11 +173,26 @@ export function EntradaTelefono({ valor, onCambio, className = claseEntrada, ...
   );
 }
 
+type PropsDocumento = PropsTexto & {
+  largoMaximo: number;
+  conLetras?: boolean;
+  /** Regla que se revisa al salir del campo; devuelve el mensaje o null. */
+  validar?: (valor: string) => string | null;
+};
+
 /**
  * Documento de identidad: dígitos y, para NIT, un guion antes del dígito de verificación;
  * el pasaporte admite letras.
  */
-export function EntradaDocumento({
+export function EntradaDocumento(props: PropsDocumento) {
+  return (
+    <ConAvisos>
+      <Documento {...props} />
+    </ConAvisos>
+  );
+}
+
+function Documento({
   valor,
   onCambio,
   largoMaximo,
@@ -169,12 +200,7 @@ export function EntradaDocumento({
   validar,
   className = claseEntrada,
   ...props
-}: PropsTexto & {
-  largoMaximo: number;
-  conLetras?: boolean;
-  /** Regla que se revisa al salir del campo; devuelve el mensaje o null. */
-  validar?: (valor: string) => string | null;
-}) {
+}: PropsDocumento) {
   const avisar = useAvisoCampo();
   return (
     <input

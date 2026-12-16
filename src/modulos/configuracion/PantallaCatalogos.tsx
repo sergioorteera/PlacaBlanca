@@ -24,10 +24,11 @@ import {
   Celda,
   Dialogo,
   Encabezado,
+  Entrada,
   Insignia,
   Tabla,
   claseEntrada,
-  erroresPorCampo,
+  erroresDe,
   mensajeError,
 } from "@/ui/componentes";
 import { EntradaEntero } from "@/ui/entradas";
@@ -80,7 +81,7 @@ function DialogoTipo({ tipo, onCerrar }: { tipo: TipoVehiculo | null; onCerrar: 
     cupos: tipo?.cupos ?? 0,
     activo: tipo ? tipo.activo === 1 : true,
   });
-  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [intentado, setIntentado] = useState(false);
   const guardar = useMutation({
     mutationFn: (d: TipoVehiculoForm) => guardarTipoVehiculo(sesion, tipo?.id ?? null, d),
     onSuccess: () => {
@@ -89,10 +90,12 @@ function DialogoTipo({ tipo, onCerrar }: { tipo: TipoVehiculo | null; onCerrar: 
       onCerrar();
     },
   });
+  // Después del primer intento de guardar, los errores se actualizan mientras se corrige.
+  const errores = intentado ? erroresDe(esquemaTipoVehiculo.safeParse(datos)) : {};
   const enviar = (e: FormEvent) => {
     e.preventDefault();
+    setIntentado(true);
     const r = esquemaTipoVehiculo.safeParse(datos);
-    setErrores(r.success ? {} : erroresPorCampo(r.error.issues));
     if (r.success) guardar.mutate(r.data);
   };
 
@@ -100,7 +103,7 @@ function DialogoTipo({ tipo, onCerrar }: { tipo: TipoVehiculo | null; onCerrar: 
     <Dialogo titulo={tipo ? `Editar ${tipo.nombre}` : "Nuevo tipo de vehículo"} abierto onCerrar={onCerrar}>
       <form onSubmit={enviar}>
         <Campo etiqueta="Nombre" error={errores.nombre}>
-          <input
+          <Entrada
             maxLength={30}
             className={claseEntrada}
             value={datos.nombre}
@@ -184,7 +187,7 @@ function DialogoMedio({ medio, onCerrar }: { medio: MedioPago | null; onCerrar: 
     es_efectivo: medio ? medio.es_efectivo === 1 : false,
     activo: medio ? medio.activo === 1 : true,
   });
-  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [intentado, setIntentado] = useState(false);
   const guardar = useMutation({
     mutationFn: (d: MedioPagoForm) => guardarMedioPago(sesion, medio?.id ?? null, d),
     onSuccess: () => {
@@ -192,10 +195,12 @@ function DialogoMedio({ medio, onCerrar }: { medio: MedioPago | null; onCerrar: 
       onCerrar();
     },
   });
+  // Después del primer intento de guardar, los errores se actualizan mientras se corrige.
+  const errores = intentado ? erroresDe(esquemaMedioPago.safeParse(datos)) : {};
   const enviar = (e: FormEvent) => {
     e.preventDefault();
+    setIntentado(true);
     const r = esquemaMedioPago.safeParse(datos);
-    setErrores(r.success ? {} : erroresPorCampo(r.error.issues));
     if (r.success) guardar.mutate(r.data);
   };
 
@@ -203,7 +208,7 @@ function DialogoMedio({ medio, onCerrar }: { medio: MedioPago | null; onCerrar: 
     <Dialogo titulo={medio ? `Editar ${medio.nombre}` : "Nuevo medio de pago"} abierto onCerrar={onCerrar}>
       <form onSubmit={enviar}>
         <Campo etiqueta="Nombre" error={errores.nombre}>
-          <input
+          <Entrada
             maxLength={30}
             className={claseEntrada}
             value={datos.nombre}

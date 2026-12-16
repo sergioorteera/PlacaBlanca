@@ -1,6 +1,6 @@
 /** Elige el periodo de un reporte: atajos (hoy, este mes...) o dos fechas. */
 import { NOMBRE_RANGO, type Rango, type RangoRapido, rangoRapido } from "@/core/contabilidad/periodos";
-import { Boton, claseEntrada } from "@/ui/componentes";
+import { Boton, Campo, EntradaFecha } from "@/ui/componentes";
 
 const ATAJOS = Object.keys(NOMBRE_RANGO) as RangoRapido[];
 
@@ -24,26 +24,20 @@ export function SelectorRango({ rango, onCambio }: { rango: Rango; onCambio: (r:
           </Boton>
         ))}
       </div>
-      <label className="text-sm text-slate-700">
-        <span className="mb-1 block">Desde</span>
-        <input
-          type="date"
-          className={claseEntrada}
-          value={rango.desde}
+      <Campo etiqueta="Desde" className="block">
+        <EntradaFecha
+          valor={rango.desde}
           max={rango.hasta}
-          onChange={(e) => e.target.value && onCambio({ ...rango, desde: e.target.value })}
+          onCambio={(v) => v && onCambio({ ...rango, desde: v })}
         />
-      </label>
-      <label className="text-sm text-slate-700">
-        <span className="mb-1 block">Hasta</span>
-        <input
-          type="date"
-          className={claseEntrada}
-          value={rango.hasta}
+      </Campo>
+      <Campo etiqueta="Hasta" className="block">
+        <EntradaFecha
+          valor={rango.hasta}
           min={rango.desde}
-          onChange={(e) => e.target.value && onCambio({ ...rango, hasta: e.target.value })}
+          onCambio={(v) => v && onCambio({ ...rango, hasta: v })}
         />
-      </label>
+      </Campo>
     </div>
   );
 }

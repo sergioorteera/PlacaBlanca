@@ -64,5 +64,20 @@ export default tseslint.config(
     files: ["src/data/repositorios/**"],
     rules: prohibir([capas.data, { group: ["@tauri-apps/*"], message: "Use el puente de data/plataforma." }]),
   },
+  // Todo campo pasa por los componentes de ui (Entrada, EntradaPesos, EntradaFecha...): así
+  // todos avisan mientras se escribe (máximo de caracteres, solo números, fechas fuera de rango).
+  {
+    files: ["src/modulos/**", "src/app/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXOpeningElement[name.name=/^(input|textarea)$/]",
+          message:
+            "Use Entrada, EntradaPesos, EntradaEntero, EntradaFecha, EntradaHora, EntradaTelefono o EntradaDocumento de @/ui: dan los avisos al usuario.",
+        },
+      ],
+    },
+  },
   prettier,
 );

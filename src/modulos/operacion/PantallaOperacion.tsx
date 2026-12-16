@@ -7,7 +7,7 @@ import { formatearDuracion } from "@/core/operacion/cobro";
 import type { Estadia } from "@/data/repositorios/estadias";
 import { useSesion } from "@/modulos/acceso/sesion";
 import { useParqueadero } from "@/modulos/parqueadero/consultas";
-import { Aviso, Boton, Celda, Encabezado, Tabla, mensajeError } from "@/ui/componentes";
+import { Aviso, Boton, Celda, Encabezado, Entrada, Tabla, mensajeError } from "@/ui/componentes";
 import { AbrirTurno } from "./AbrirTurno";
 import { useAhora, useTurnoAbierto, useVehiculosDentro } from "./consultas";
 import { lineasTiquete, useDocumentos } from "./documentos";
@@ -110,9 +110,10 @@ export function PantallaOperacion() {
 
       <div className="mt-2 mb-3 flex items-end justify-between gap-4">
         <h2 className="text-lg font-semibold">Vehículos dentro ({dentro.data?.length ?? 0})</h2>
-        <input
+        <Entrada
           maxLength={12}
-          className="w-56 rounded border border-slate-300 px-3 py-1.5 text-sm"
+          contenedor="w-56"
+          className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm"
           placeholder="Filtrar por placa o tiquete"
           value={filtro}
           onChange={(e) => setFiltro(e.target.value)}

@@ -13,7 +13,16 @@ import {
 import { formatearPesos } from "@/core/dinero";
 import { completarAsistente, omitirAsistente } from "@/data/repositorios/parqueadero";
 import { claves, useParqueadero, useTiposVehiculo } from "@/modulos/parqueadero/consultas";
-import { Aviso, Boton, Campo, Casilla, claseEntrada, erroresPorCampo, mensajeError } from "@/ui/componentes";
+import {
+  Aviso,
+  Boton,
+  Campo,
+  Casilla,
+  Entrada,
+  claseEntrada,
+  erroresDe,
+  mensajeError,
+} from "@/ui/componentes";
 import { validarNitOCedula } from "@/core/validacion/colombia";
 import { EntradaDocumento, EntradaEntero, EntradaPesos, EntradaTelefono } from "@/ui/entradas";
 import { useSesion } from "./sesion";
@@ -30,7 +39,7 @@ export function AsistenteInicial() {
   const [paso, setPaso] = useState(0);
   const [datos, setDatos] = useState<Omit<DatosAsistente, "vehiculos"> | null>(null);
   const [vehiculos, setVehiculos] = useState<Vehiculo[] | null>(null);
-  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [intentado, setIntentado] = useState(false);
 
   const terminar = () => {
     void qc.invalidateQueries({ queryKey: claves.parqueadero });
@@ -67,28 +76,33 @@ export function AsistenteInicial() {
   }
   if (!datos || !vehiculos) return null;
 
-  const pasoParqueadero = (e: FormEvent) => {
-    e.preventDefault();
-    const r = esquemaDatosAsistente.safeParse(datos);
-    const err = r.success ? {} : erroresPorCampo(r.error.issues);
-    setErrores(err);
-    if (Object.keys(err).length === 0) setPaso(1);
-  };
-
-  const pasoVehiculos = (e: FormEvent) => {
-    e.preventDefault();
-    const completo = { ...datos, vehiculos };
-    const r = esquemaAsistente.safeParse(completo);
-    if (!r.success) {
-      const err: Record<string, string> = {};
+  /** Errores del paso actual: el del parqueadero o el de los vehículos (por "fila.campo"). */
+  const revisar = (): Record<string, string> => {
+    if (paso === 0) return erroresDe(esquemaDatosAsistente.safeParse(datos));
+    const r = esquemaAsistente.safeParse({ ...datos, vehiculos });
+    const err: Record<string, string> = {};
+    if (!r.success)
       for (const i of r.error.issues) {
         const clave = i.path.length > 1 ? `${String(i.path[1])}.${String(i.path[2])}` : String(i.path[0]);
         err[clave] ??= i.message;
       }
-      setErrores(err);
-      return;
-    }
-    setErrores({});
+    return err;
+  };
+  // Después del primer intento de seguir, los errores se actualizan mientras se corrige.
+  const errores = intentado ? revisar() : {};
+
+  const pasoParqueadero = (e: FormEvent) => {
+    e.preventDefault();
+    if (Object.keys(revisar()).length > 0) return setIntentado(true);
+    setIntentado(false);
+    setPaso(1);
+  };
+
+  const pasoVehiculos = (e: FormEvent) => {
+    e.preventDefault();
+    const r = esquemaAsistente.safeParse({ ...datos, vehiculos });
+    if (!r.success) return setIntentado(true);
+    setIntentado(false);
     guardar.mutate(r.data);
   };
 
@@ -123,7 +137,7 @@ export function AsistenteInicial() {
           <form onSubmit={pasoParqueadero} noValidate>
             <p className="mb-4 text-sm text-slate-600">Así aparece en los tiquetes y recibos.</p>
             <Campo etiqueta="Nombre del parqueadero" error={errores.nombre}>
-              <input
+              <Entrada
                 className={claseEntrada}
                 value={datos.nombre}
                 maxLength={60}
@@ -149,7 +163,7 @@ export function AsistenteInicial() {
               </Campo>
             </div>
             <Campo etiqueta="Dirección (opcional)" error={errores.direccion}>
-              <input
+              <Entrada
                 className={claseEntrada}
                 value={datos.direccion}
                 maxLength={120}
@@ -232,7 +246,14 @@ export function AsistenteInicial() {
               ))}
             </div>
             <div className="mt-6 flex justify-between">
-              <Boton type="button" variante="secundario" onClick={() => setPaso(0)}>
+              <Boton
+                type="button"
+                variante="secundario"
+                onClick={() => {
+                  setIntentado(false);
+                  setPaso(0);
+                }}
+              >
                 Atrás
               </Boton>
               <Boton type="submit" disabled={guardar.isPending}>

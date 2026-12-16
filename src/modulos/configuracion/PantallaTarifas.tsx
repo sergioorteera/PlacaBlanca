@@ -20,10 +20,11 @@ import {
   Casilla,
   Dialogo,
   Encabezado,
+  EntradaHora,
   Insignia,
   Tarjeta,
   claseEntrada,
-  erroresPorCampo,
+  erroresDe,
   mensajeError,
 } from "@/ui/componentes";
 import { EntradaEntero, EntradaPesos } from "@/ui/entradas";
@@ -157,7 +158,7 @@ function DialogoTarifa({
   const sesion = useSesion();
   const qc = useQueryClient();
   const [b, setB] = useState<Borrador>(() => borradorDesde(tipo.id, base));
-  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [intentado, setIntentado] = useState(false);
   const publicar = useMutation({
     mutationFn: (t: TarifaForm) => publicarTarifa(sesion, t),
     onSuccess: () => {
@@ -172,10 +173,12 @@ function DialogoTarifa({
     onCambio: (n: number | null) => poner(k, n ?? 0),
   });
 
+  // Después del primer intento de guardar, los errores se actualizan mientras se corrige.
+  const errores = intentado ? erroresDe(esquemaTarifa.safeParse({ ...b, vigente_desde: ahoraIso() })) : {};
   const enviar = (e: FormEvent) => {
     e.preventDefault();
+    setIntentado(true);
     const r = esquemaTarifa.safeParse({ ...b, vigente_desde: ahoraIso() });
-    setErrores(r.success ? {} : erroresPorCampo(r.error.issues));
     if (r.success) publicar.mutate(r.data);
   };
 
@@ -265,19 +268,15 @@ function DialogoTarifa({
               <EntradaPesos valor={b.valor_nocturno} onCambio={(n) => poner("valor_nocturno", n)} />
             </Campo>
             <Campo etiqueta="Desde" error={errores.hora_inicio_nocturno}>
-              <input
-                type="time"
-                className={claseEntrada}
-                value={b.hora_inicio_nocturno ?? ""}
-                onChange={(e) => poner("hora_inicio_nocturno", e.target.value || null)}
+              <EntradaHora
+                valor={b.hora_inicio_nocturno ?? ""}
+                onCambio={(v) => poner("hora_inicio_nocturno", v || null)}
               />
             </Campo>
             <Campo etiqueta="Hasta" error={errores.hora_fin_nocturno}>
-              <input
-                type="time"
-                className={claseEntrada}
-                value={b.hora_fin_nocturno ?? ""}
-                onChange={(e) => poner("hora_fin_nocturno", e.target.value || null)}
+              <EntradaHora
+                valor={b.hora_fin_nocturno ?? ""}
+                onCambio={(v) => poner("hora_fin_nocturno", v || null)}
               />
             </Campo>
           </div>
