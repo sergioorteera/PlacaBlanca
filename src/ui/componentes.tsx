@@ -1,4 +1,15 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import {
+  type ButtonHTMLAttributes,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type SyntheticEvent,
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 export function Tarjeta({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
@@ -27,6 +38,25 @@ export function Boton({
   );
 }
 
+/**
+ * Los campos especiales (números, teléfono, documento) avisan al `Campo` que los contiene que
+ * se ignoró algo o que el dato no sirve. `null` borra el aviso.
+ */
+const AvisoCampo = createContext<(aviso: string | null) => void>(() => {});
+export const useAvisoCampo = () => useContext(AvisoCampo);
+
+function campoDeTexto(t: EventTarget): HTMLInputElement | HTMLTextAreaElement | null {
+  if (t instanceof HTMLTextAreaElement) return t;
+  if (t instanceof HTMLInputElement && ["text", "password", "tel", "search", "email"].includes(t.type))
+    return t;
+  return null;
+}
+
+/**
+ * Etiqueta, campo y mensaje. Además de los errores al guardar, da retroalimentación mientras se
+ * escribe: con `maxLength`, muestra cuántos caracteres van y avisa si se quiso escribir o pegar
+ * más; los campos especiales avisan por `useAvisoCampo`.
+ */
 export function Campo({
   etiqueta,
   error,
@@ -36,12 +66,91 @@ export function Campo({
   error?: string;
   children: ReactNode;
 }) {
+  const [aviso, setAviso] = useState<string | null>(null);
+  // Hay contador mientras el campo enfocado tiene largo máximo (y no es una clave).
+  const [conContador, setConContador] = useState(false);
+  // El aviso de un pegado recortado debe sobrevivir al evento de escritura que viene después.
+  const recortado = useRef(false);
+  // La última tecla llegó con el campo lleno: el navegador la frenó.
+  const frenada = useRef(false);
+  const etiquetaRef = useRef<HTMLLabelElement>(null);
+  const contadorRef = useRef<HTMLSpanElement>(null);
+
+  // El contador se pinta después de cada render: un campo que filtra lo escrito (solo números)
+  // devuelve el valor anterior, y el evento de escritura vio el valor sin filtrar.
+  const pintarContador = () => {
+    const span = contadorRef.current;
+    const t = document.activeElement;
+    const c = t && etiquetaRef.current?.contains(t) ? campoDeTexto(t) : null;
+    if (!span || !c || c.maxLength <= 0) return;
+    const va = c.value.length;
+    span.textContent = va > 0 ? `${va}/${c.maxLength}` : "";
+    span.className = `text-xs font-normal tabular-nums ${va >= c.maxLength ? "text-amber-700" : "text-slate-400"}`;
+  };
+  useLayoutEffect(() => {
+    pintarContador();
+    // React devuelve el valor de un campo controlado después de pintar; se mide otra vez.
+    const id = requestAnimationFrame(pintarContador);
+    return () => cancelAnimationFrame(id);
+  });
+
+  const alEnfocar = (e: SyntheticEvent) => {
+    const t = campoDeTexto(e.target);
+    setConContador(!!t && t.maxLength > 0 && t.type !== "password");
+  };
+  const alEscribir = () => {
+    // Lo que el usuario escribe deja viejo el aviso anterior; el campo puede poner otro después.
+    // Algunos navegadores avisan de una escritura aunque el máximo la haya frenado.
+    if (recortado.current) recortado.current = false;
+    else if (!frenada.current) setAviso(null);
+    frenada.current = false;
+  };
+  const alTeclear = (e: KeyboardEvent) => {
+    frenada.current = false;
+    const t = campoDeTexto(e.target);
+    if (!t || t.maxLength <= 0 || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+    const seleccion = (t.selectionEnd ?? 0) - (t.selectionStart ?? 0);
+    if (t.value.length - seleccion >= t.maxLength) {
+      frenada.current = true;
+      setAviso(`Llegó al máximo de ${t.maxLength} caracteres.`);
+    }
+  };
+  const alPegar = (e: ClipboardEvent) => {
+    const t = campoDeTexto(e.target);
+    if (!t || t.maxLength <= 0) return;
+    const seleccion = (t.selectionEnd ?? 0) - (t.selectionStart ?? 0);
+    const pegado = e.clipboardData.getData("text").length;
+    if (t.value.length - seleccion + pegado > t.maxLength) {
+      recortado.current = true;
+      setAviso(`Se pegó solo hasta el máximo de ${t.maxLength} caracteres.`);
+    }
+  };
+
   return (
-    <label className="mb-3 block">
-      <span className="mb-1 block text-sm font-medium text-slate-700">{etiqueta}</span>
-      {children}
-      {error && <span className="mt-1 block text-sm text-red-700">{error}</span>}
-    </label>
+    <AvisoCampo.Provider value={setAviso}>
+      <label
+        ref={etiquetaRef}
+        className="mb-3 block"
+        onFocusCapture={alEnfocar}
+        onInputCapture={alEscribir}
+        onKeyDownCapture={alTeclear}
+        onPasteCapture={alPegar}
+        onBlurCapture={() => setConContador(false)}
+      >
+        <span className="mb-1 flex items-baseline justify-between gap-2 text-sm font-medium text-slate-700">
+          <span>{etiqueta}</span>
+          {conContador && <span ref={contadorRef} aria-live="polite" />}
+        </span>
+        {children}
+        {error ? (
+          <span className="mt-1 block text-sm text-red-700">{error}</span>
+        ) : aviso ? (
+          <span className="mt-1 block text-sm text-amber-700" aria-live="polite">
+            {aviso}
+          </span>
+        ) : null}
+      </label>
+    </AvisoCampo.Provider>
   );
 }
 

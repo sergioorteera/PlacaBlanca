@@ -14,6 +14,7 @@ import {
   erroresPorCampo,
   mensajeError,
 } from "@/ui/componentes";
+import { validarNitOCedula } from "@/core/validacion/colombia";
 import { EntradaDocumento, EntradaEntero, EntradaTelefono } from "@/ui/entradas";
 
 export function PantallaParqueadero() {
@@ -74,6 +75,7 @@ function Formulario({ inicial }: { inicial: DatosParqueaderoForm }) {
           <Campo etiqueta="NIT o cédula" error={errores.nit}>
             <EntradaDocumento
               largoMaximo={12}
+              validar={validarNitOCedula}
               placeholder="900123456-8"
               valor={datos.nit}
               onCambio={(v) => poner("nit", v)}

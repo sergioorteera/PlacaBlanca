@@ -12,6 +12,7 @@ import {
   TIPOS_DOCUMENTO_CORTO,
   type TipoDocumento,
   tiposDocumento,
+  validarDocumento,
 } from "@/core/validacion/colombia";
 import {
   type DatosPlaca,
@@ -191,10 +192,16 @@ export function DialogoVenta({
               ))}
             </select>
           </Campo>
-          <Campo etiqueta="Número (opcional)" error={errores.cliente_documento}>
+          {/* Con otro tipo de documento el campo empieza de nuevo, sin el aviso del anterior. */}
+          <Campo
+            key={datos.cliente_tipo_documento}
+            etiqueta="Número (opcional)"
+            error={errores.cliente_documento}
+          >
             <EntradaDocumento
               largoMaximo={LARGO_DOCUMENTO[datos.cliente_tipo_documento]}
               conLetras={datos.cliente_tipo_documento === "PA"}
+              validar={(v) => validarDocumento(datos.cliente_tipo_documento, v)}
               placeholder={datos.cliente_tipo_documento === "NIT" ? "900123456-8" : undefined}
               valor={datos.cliente_documento}
               onCambio={(v) => setDatos((d) => ({ ...d, cliente_documento: v }))}

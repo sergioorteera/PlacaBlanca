@@ -4,7 +4,9 @@
  * dinero se muestra en pesos colombianos con punto de miles: $ 1.500 COP.
  */
 import { type InputHTMLAttributes, useLayoutEffect, useRef } from "react";
-import { claseEntrada } from "./componentes";
+import { formatearPesos } from "@/core/dinero";
+import { validarTelefono } from "@/core/validacion/colombia";
+import { claseEntrada, useAvisoCampo } from "./componentes";
 
 /** Solo los dígitos del texto, sin ceros a la izquierda y como mucho `maxDigitos`. */
 export function digitosDe(texto: string, maxDigitos: number): string {
@@ -44,6 +46,7 @@ function CampoDigitos({
   ...props
 }: PropsNumero & { miles: boolean; prefijo?: string }) {
   const ref = useRef<HTMLInputElement>(null);
+  const avisar = useAvisoCampo();
   // Dígitos que había antes del cursor: al reformatear, el cursor vuelve a quedar tras ellos.
   const cursor = useRef<number | null>(null);
   const maxDigitos = String(max).length;
@@ -85,7 +88,19 @@ function CampoDigitos({
           cursor.current = Math.min(digitosDe(antes, maxDigitos).length, nuevos.length);
           // Lo que pase del máximo no entra: queda el valor anterior.
           const n = nuevos === "" ? null : Number(nuevos);
-          onCambio(n != null && n > max ? valor : n);
+          // Con todos los dígitos, sin recortar: así se nota cuando se escribió uno de más.
+          const pasa = Number(digitosDe(crudo, 16) || "0") > max;
+          const sobra = crudo.replace(/[\d.\s$]/g, "") !== "";
+          avisar(
+            pasa
+              ? `El máximo es ${miles ? formatearPesos(max) : max}.`
+              : sobra
+                ? miles
+                  ? "Escriba solo números, sin centavos: el punto de miles se pone solo."
+                  : "Escriba solo números enteros."
+                : null,
+          );
+          onCambio(pasa ? valor : n);
         }}
       />
       {sufijo && (
@@ -117,6 +132,7 @@ type PropsTexto = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChang
 
 /** Celular o fijo de Colombia: solo dígitos, hasta 10. */
 export function EntradaTelefono({ valor, onCambio, className = claseEntrada, ...props }: PropsTexto) {
+  const avisar = useAvisoCampo();
   return (
     <input
       {...props}
@@ -129,8 +145,13 @@ export function EntradaTelefono({ valor, onCambio, className = claseEntrada, ...
       value={valor}
       onChange={(e) => {
         const d = e.target.value.replace(/\D/g, "");
+        if (/[^\d\s()+-]/.test(e.target.value)) avisar("El teléfono lleva solo números.");
         // Si pegan el número con +57, se quita el indicativo del país.
         onCambio((d.length > 10 && d.startsWith("57") ? d.slice(2) : d).slice(0, 10));
+      }}
+      onBlur={(e) => {
+        avisar(validarTelefono(valor));
+        props.onBlur?.(e);
       }}
     />
   );
@@ -145,9 +166,16 @@ export function EntradaDocumento({
   onCambio,
   largoMaximo,
   conLetras = false,
+  validar,
   className = claseEntrada,
   ...props
-}: PropsTexto & { largoMaximo: number; conLetras?: boolean }) {
+}: PropsTexto & {
+  largoMaximo: number;
+  conLetras?: boolean;
+  /** Regla que se revisa al salir del campo; devuelve el mensaje o null. */
+  validar?: (valor: string) => string | null;
+}) {
+  const avisar = useAvisoCampo();
   return (
     <input
       {...props}
@@ -162,7 +190,17 @@ export function EntradaDocumento({
         const limpio = conLetras
           ? v.replace(/[^A-Z0-9]/g, "")
           : v.replace(/[^\d-]/g, "").replace(/(?<=-.*)-/g, "");
+        if (limpio.length < v.replace(/[\s.]/g, "").length)
+          avisar(
+            conLetras
+              ? "Use solo letras y números."
+              : "Use solo números (y un guion antes del dígito de verificación).",
+          );
         onCambio(limpio.slice(0, largoMaximo));
+      }}
+      onBlur={(e) => {
+        if (validar) avisar(validar(valor));
+        props.onBlur?.(e);
       }}
     />
   );
