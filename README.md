@@ -8,6 +8,8 @@ Windows que funciona completa sin internet.
   (`%APPDATA%\co.placablanca.app\placablanca.db`), con modo WAL y llaves foráneas activas.
 - **ESC/POS** directo a la impresora térmica de 80 mm o 58 mm, sin el diálogo de impresión de Windows.
 
+El uso del programa, paso a paso, está en el [manual](docs/MANUAL.md).
+
 ## Estructura
 
 ```
