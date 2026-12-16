@@ -6,6 +6,7 @@ import {
   type SyntheticEvent,
   createContext,
   useContext,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -66,28 +67,53 @@ export function Campo({
   children: ReactNode;
 }) {
   const [aviso, setAviso] = useState<string | null>(null);
-  const [largo, setLargo] = useState<{ va: number; max: number; oculto: boolean } | null>(null);
+  // Hay contador mientras el campo enfocado tiene largo máximo (y no es una clave).
+  const [conContador, setConContador] = useState(false);
   // El aviso de un pegado recortado debe sobrevivir al evento de escritura que viene después.
   const recortado = useRef(false);
+  // La última tecla llegó con el campo lleno: el navegador la frenó.
+  const frenada = useRef(false);
+  const etiquetaRef = useRef<HTMLLabelElement>(null);
+  const contadorRef = useRef<HTMLSpanElement>(null);
 
-  const medir = (e: SyntheticEvent) => {
-    const t = campoDeTexto(e.target);
-    if (t && t.maxLength > 0)
-      setLargo({ va: t.value.length, max: t.maxLength, oculto: t.type === "password" });
+  // El contador se pinta después de cada render: un campo que filtra lo escrito (solo números)
+  // devuelve el valor anterior, y el evento de escritura vio el valor sin filtrar.
+  const pintarContador = () => {
+    const span = contadorRef.current;
+    const t = document.activeElement;
+    const c = t && etiquetaRef.current?.contains(t) ? campoDeTexto(t) : null;
+    if (!span || !c || c.maxLength <= 0) return;
+    const va = c.value.length;
+    span.textContent = va > 0 ? `${va}/${c.maxLength}` : "";
+    span.className = `text-xs font-normal tabular-nums ${va >= c.maxLength ? "text-amber-700" : "text-slate-400"}`;
   };
-  const alEscribir = (e: SyntheticEvent) => {
-    // Lo que el usuario escribe deja viejo el aviso anterior; el campo puede poner otro después.
+  useLayoutEffect(() => {
+    pintarContador();
+    // React devuelve el valor de un campo controlado después de pintar; se mide otra vez.
+    const id = requestAnimationFrame(pintarContador);
+    return () => cancelAnimationFrame(id);
+  });
+
+  const alEnfocar = (e: SyntheticEvent) => {
     const t = campoDeTexto(e.target);
-    if (recortado.current) recortado.current = false;
+    setConContador(!!t && t.maxLength > 0 && t.type !== "password");
+  };
+  const alEscribir = () => {
+    // Lo que el usuario escribe deja viejo el aviso anterior; el campo puede poner otro después.
     // Algunos navegadores avisan de una escritura aunque el máximo la haya frenado.
-    else if (!t || t.maxLength <= 0 || t.value.length < t.maxLength) setAviso(null);
-    medir(e);
+    if (recortado.current) recortado.current = false;
+    else if (!frenada.current) setAviso(null);
+    frenada.current = false;
   };
   const alTeclear = (e: KeyboardEvent) => {
+    frenada.current = false;
     const t = campoDeTexto(e.target);
     if (!t || t.maxLength <= 0 || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
     const seleccion = (t.selectionEnd ?? 0) - (t.selectionStart ?? 0);
-    if (t.value.length - seleccion >= t.maxLength) setAviso(`Llegó al máximo de ${t.maxLength} caracteres.`);
+    if (t.value.length - seleccion >= t.maxLength) {
+      frenada.current = true;
+      setAviso(`Llegó al máximo de ${t.maxLength} caracteres.`);
+    }
   };
   const alPegar = (e: ClipboardEvent) => {
     const t = campoDeTexto(e.target);
@@ -100,27 +126,20 @@ export function Campo({
     }
   };
 
-  const lleno = largo != null && largo.va >= largo.max;
   return (
     <AvisoCampo.Provider value={setAviso}>
       <label
+        ref={etiquetaRef}
         className="mb-3 block"
-        onFocusCapture={medir}
+        onFocusCapture={alEnfocar}
         onInputCapture={alEscribir}
         onKeyDownCapture={alTeclear}
         onPasteCapture={alPegar}
-        onBlurCapture={() => setLargo(null)}
+        onBlurCapture={() => setConContador(false)}
       >
         <span className="mb-1 flex items-baseline justify-between gap-2 text-sm font-medium text-slate-700">
           <span>{etiqueta}</span>
-          {largo && !largo.oculto && largo.va > 0 && (
-            <span
-              className={`text-xs font-normal tabular-nums ${lleno ? "text-amber-700" : "text-slate-400"}`}
-              aria-live="polite"
-            >
-              {largo.va}/{largo.max}
-            </span>
-          )}
+          {conContador && <span ref={contadorRef} aria-live="polite" />}
         </span>
         {children}
         {error ? (

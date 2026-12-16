@@ -192,7 +192,12 @@ export function DialogoVenta({
               ))}
             </select>
           </Campo>
-          <Campo etiqueta="Número (opcional)" error={errores.cliente_documento}>
+          {/* Con otro tipo de documento el campo empieza de nuevo, sin el aviso del anterior. */}
+          <Campo
+            key={datos.cliente_tipo_documento}
+            etiqueta="Número (opcional)"
+            error={errores.cliente_documento}
+          >
             <EntradaDocumento
               largoMaximo={LARGO_DOCUMENTO[datos.cliente_tipo_documento]}
               conLetras={datos.cliente_tipo_documento === "PA"}
