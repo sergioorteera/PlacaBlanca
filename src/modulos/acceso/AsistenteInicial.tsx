@@ -14,6 +14,7 @@ import { formatearPesos } from "@/core/dinero";
 import { completarAsistente, omitirAsistente } from "@/data/repositorios/parqueadero";
 import { claves, useParqueadero, useTiposVehiculo } from "@/modulos/parqueadero/consultas";
 import { Aviso, Boton, Campo, Casilla, claseEntrada, erroresPorCampo, mensajeError } from "@/ui/componentes";
+import { validarNitOCedula } from "@/core/validacion/colombia";
 import { EntradaDocumento, EntradaEntero, EntradaPesos, EntradaTelefono } from "@/ui/entradas";
 import { useSesion } from "./sesion";
 
@@ -134,6 +135,7 @@ export function AsistenteInicial() {
               <Campo etiqueta="NIT o cédula (opcional)" error={errores.nit}>
                 <EntradaDocumento
                   largoMaximo={12}
+                  validar={validarNitOCedula}
                   placeholder="900123456-8"
                   valor={datos.nit}
                   onCambio={(nit) => setDatos({ ...datos, nit })}
