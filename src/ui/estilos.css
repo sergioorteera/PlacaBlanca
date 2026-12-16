@@ -1,12 +1,98 @@
 @import "tailwindcss";
+/* Las fuentes van dentro de la app: funciona sin internet. */
+@import "@fontsource-variable/public-sans/wght.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
 
+/*
+ * Identidad visual de PlacaBlanca
+ * - Asfalto y concreto para la estructura: grises fríos, un poco verdosos, que no cansan en un
+ *   turno de doce horas.
+ * - Amarillo placa solo para lo que es una placa o lo que tiene el foco: así el ojo del cajero
+ *   va directo a donde escribe.
+ * - Public Sans (hecha para trámites de gobierno: clara y sin adornos) para el texto; Barlow
+ *   Condensed para placas y valores, con el aire de los caracteres de las placas colombianas.
+ */
 @theme {
-  --color-marca: #1d4ed8;
-  --font-sans: "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Public Sans Variable", "Segoe UI", system-ui, sans-serif;
+  --font-placa: "Barlow Condensed", "Arial Narrow", sans-serif;
+
+  --color-marca: #25302c;
+  --color-placa: #f6c324;
+  --color-placa-borde: #1a1f1c;
+  --color-concreto: #e9ebe5;
+
+  /* Grises de asfalto en lugar de los grises azulados por defecto. */
+  --color-slate-50: #f4f5f1;
+  --color-slate-100: #e7e9e3;
+  --color-slate-200: #d7dad3;
+  --color-slate-300: #bdc2ba;
+  --color-slate-400: #8b938b;
+  --color-slate-500: #5f6862;
+  --color-slate-600: #4a544e;
+  --color-slate-700: #36403b;
+  --color-slate-800: #25302c;
+  --color-slate-900: #171e1b;
+
+  /* "Azul" es el tono de lo seleccionado: amarillo pálido, como una marca de resaltador. */
+  --color-blue-50: #fff8db;
+  --color-blue-100: #fdeeb0;
+  --color-blue-800: #171e1b;
+
+  --color-green-50: #ecf6ef;
+  --color-green-100: #d5ecdc;
+  --color-green-700: #22704b;
+  --color-green-800: #1b5c3d;
+  --color-green-900: #144530;
 }
 
 html,
 body,
 #root {
   height: 100%;
+}
+
+body {
+  font-feature-settings: "tnum" 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Foco visible y fuerte: el cajero trabaja con teclado. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-marca);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-placa) 55%, transparent);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--color-marca);
+  outline-offset: -1px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-placa) 45%, transparent);
+}
+
+/* Una placa colombiana: fondo amarillo, borde negro, letra condensada. */
+@utility placa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-placa);
+  color: var(--color-placa-borde);
+  border: 2px solid var(--color-placa-borde);
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px var(--color-placa);
+  font-family: var(--font-placa);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }

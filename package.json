@@ -14,9 +14,12 @@
     "lint": "eslint .",
     "formato": "prettier --write .",
     "formato:revisar": "prettier --check .",
-    "impresora-simulada": "node scripts/impresora-simulada.mjs"
+    "impresora-simulada": "node scripts/impresora-simulada.mjs",
+    "vista-previa": "node scripts/vista-previa.mjs capturas"
   },
   "dependencies": {
+    "@fontsource-variable/public-sans": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-router": "^1.171.0",
     "@tauri-apps/api": "^2.13.0",

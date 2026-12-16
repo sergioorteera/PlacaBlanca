@@ -22,7 +22,7 @@ import {
 } from "react";
 
 export const claseEntrada =
-  "w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-marca focus:outline-none";
+  "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:border-marca";
 
 /** Los campos especiales avisan al contenedor que se ignoró algo o que el dato no sirve. */
 const AvisoCampo = createContext<((aviso: string | null) => void) | null>(null);
@@ -157,7 +157,7 @@ export function Campo({
     <AvisoCampo.Provider value={setAviso}>
       <EnCampo.Provider value>
         <label ref={contenedor as React.RefObject<HTMLLabelElement>} className={className} {...manejadores}>
-          <span className="mb-1 flex items-baseline justify-between gap-2 text-sm font-medium text-slate-700">
+          <span className="mb-1 flex items-baseline justify-between gap-2 text-sm font-semibold text-slate-700">
             <span>{etiqueta}</span>
             {conContador && <span ref={contador} aria-live="polite" />}
           </span>

@@ -15,10 +15,11 @@ import type { Parqueadero } from "@/data/repositorios/parqueadero";
 import type { Turno } from "@/data/repositorios/turnos";
 import { useSesion } from "@/modulos/acceso/sesion";
 import { useMediosPago } from "@/modulos/parqueadero/consultas";
-import { Aviso, Boton, Campo, Entrada, Tarjeta, mensajeError, numeroDe } from "@/ui/componentes";
+import { Aviso, Boton, Campo, Entrada, Placa, mensajeError, numeroDe } from "@/ui/componentes";
 import { EntradaPesos } from "@/ui/entradas";
 import { useRefrescarOperacion } from "./consultas";
-import { claseEntradaPlaca } from "./PanelEntrada";
+import { claseEntradaBusqueda } from "./PanelEntrada";
+import { Panel } from "./Panel";
 import { lineasRecibo, type useDocumentos } from "./documentos";
 
 export interface EnSalida {
@@ -144,16 +145,16 @@ export function PanelSalida({
   const d = enSalida?.liquidacion.detalle;
 
   return (
-    <Tarjeta titulo="Salida (F4)">
+    <Panel titulo="Salida y cobro" tecla="F4">
       <form onSubmit={enviarBusqueda} className="flex gap-2">
         <Campo etiqueta="Placa o código del tiquete" className="block flex-1">
           <Entrada
             id="buscar-salida"
             ref={refSalida}
-            className={claseEntradaPlaca}
+            className={claseEntradaBusqueda}
             value={texto}
             onChange={(ev) => setTexto(ev.target.value)}
-            placeholder="Escanee el tiquete o escriba la placa"
+            placeholder="Escanee o escriba"
             autoComplete="off"
             maxLength={20}
           />
@@ -161,7 +162,7 @@ export function PanelSalida({
         <Boton
           type="submit"
           variante="secundario"
-          className="mt-6 self-start py-3"
+          className="mt-6 self-start py-[0.9rem]"
           disabled={buscar.isPending}
         >
           Buscar
@@ -169,9 +170,9 @@ export function PanelSalida({
       </form>
 
       {e && d && (
-        <form onSubmit={enviarCobro} className="mt-4 rounded border border-slate-200 bg-slate-50 p-4">
-          <div className="flex items-baseline justify-between">
-            <span className="font-mono text-2xl font-bold tracking-widest">{e.placa}</span>
+        <form onSubmit={enviarCobro} className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+          <div className="flex items-center justify-between">
+            <Placa placa={e.placa} tamano="grande" />
             <span className="text-sm text-slate-500">
               {e.tipo_vehiculo} · {e.consecutivo}
             </span>
@@ -197,8 +198,10 @@ export function PanelSalida({
             </tbody>
           </table>
           <div className="mt-3 flex items-baseline justify-between border-t border-slate-200 pt-3">
-            <span className="text-lg font-semibold">Total</span>
-            <span className="text-3xl font-bold">{formatearPesos(total)}</span>
+            <span className="text-lg font-bold">Total</span>
+            <span className="font-placa text-[2.75rem] leading-none font-bold tabular-nums">
+              {formatearPesos(total)}
+            </span>
           </div>
 
           {total > 0 && (
@@ -211,10 +214,10 @@ export function PanelSalida({
                     role="radio"
                     aria-checked={medioId === m.id}
                     onClick={() => setMedioElegido(m.id)}
-                    className={`rounded border px-3 py-2 text-sm ${
+                    className={`rounded-lg border px-2.5 py-2 text-sm ${
                       medioId === m.id
-                        ? "border-marca bg-blue-50 font-semibold text-marca"
-                        : "border-slate-300 bg-white hover:bg-slate-100"
+                        ? "border-marca bg-blue-50 font-bold text-slate-900 shadow-[inset_0_0_0_1px_var(--color-marca)]"
+                        : "border-slate-300 bg-white hover:border-slate-400"
                     }`}
                   >
                     {m.nombre}
@@ -224,14 +227,13 @@ export function PanelSalida({
               {medio?.es_efectivo ? (
                 <div className="mt-3">
                   <Campo etiqueta="Recibido (opcional, para calcular el cambio)" className="block">
-                    <div className="flex gap-2">
-                      <EntradaPesos
-                        max={100_000_000}
-                        id="recibido"
-                        className="flex-1"
-                        valor={numeroDe(recibidoTexto)}
-                        onCambio={(n) => setRecibidoTexto(n == null ? "" : String(n))}
-                      />
+                    <EntradaPesos
+                      max={100_000_000}
+                      id="recibido"
+                      valor={numeroDe(recibidoTexto)}
+                      onCambio={(n) => setRecibidoTexto(n == null ? "" : String(n))}
+                    />
+                    <div className="mt-2 grid grid-cols-3 gap-2">
                       {BILLETES.filter((b) => b >= total)
                         .slice(0, 3)
                         .map((b) => (
@@ -250,7 +252,7 @@ export function PanelSalida({
                   {recibidoInvalido && <p className="mt-2 text-sm text-red-700">Escriba un valor en pesos</p>}
                   {recibido != null && !recibidoInvalido && (
                     <p
-                      className={`mt-2 text-lg font-semibold ${faltaEfectivo ? "text-red-700" : "text-green-800"}`}
+                      className={`mt-2 font-placa text-2xl font-bold ${faltaEfectivo ? "text-red-700" : "text-green-800"}`}
                     >
                       {faltaEfectivo
                         ? `Faltan ${formatearPesos(total - recibido)}`
@@ -284,6 +286,6 @@ export function PanelSalida({
         </form>
       )}
       {resultado && <Aviso tipo={resultado.tipo}>{resultado.texto}</Aviso>}
-    </Tarjeta>
+    </Panel>
   );
 }

@@ -239,6 +239,26 @@ placa con mensualidad vigente no se cobra.
 - Textos en español claro, errores explicados con lo que el usuario debe hacer.
 - Funciona sin internet; la impresión no pasa por el diálogo de Windows.
 - Pantallas mínimas de 1024×640 para equipos modestos.
+- F2 (entrada) y F4 (salida) funcionan desde cualquier pantalla: el marco lleva a Entradas y
+  salidas y deja el cursor en el campo (`modulos/operacion/foco.ts`).
+
+## Diseño de la interfaz
+
+Los colores y las fuentes viven en `src/ui/estilos.css` (tokens de Tailwind). Las pantallas usan
+los componentes de `src/ui/componentes.tsx` y no inventan estilos propios.
+
+- **Asfalto y concreto**: grises fríos para la estructura (menú, fondos, bordes). Los tonos
+  `slate` de Tailwind están redefinidos con esa paleta.
+- **Amarillo placa** (`placa`): solo para placas y para el foco del teclado. Toda placa se
+  muestra con el componente `Placa`; el campo de placa de la entrada es una placa amarilla.
+- **Fuentes incluidas en la app** (funciona sin internet): Public Sans para el texto y Barlow
+  Condensed (`font-placa`) para placas, totales y la hora.
+- La jerarquía de bordes redondeados dice qué es cada cosa: placas 5 px, campos y botones 6–8 px,
+  paneles 10 px, ventanas 12 px.
+
+Para revisar la interfaz sin Tauri (por ejemplo en un PR), `npm run vista-previa` abre la app en
+Chromium con una base SQLite en memoria y datos de ejemplo, recorre las pantallas y guarda
+capturas en `capturas/`. Necesita `npm run dev` corriendo y Playwright instalado.
 
 ## Calidad
 

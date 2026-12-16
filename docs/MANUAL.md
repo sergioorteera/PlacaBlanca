@@ -41,7 +41,7 @@ y abra el turno. Sin turno abierto no se puede cobrar.
 
 ### Registrar una entrada (F2)
 
-1. Presione **F2** o haga clic en el campo de entrada.
+1. Presione **F2** desde cualquier pantalla o haga clic en la placa amarilla.
 2. Escriba la placa y elija el tipo de vehículo.
 3. Confirme. Se imprime el tiquete con el número, la placa y la hora de entrada.
 
@@ -50,7 +50,7 @@ vigente, lo indica. En **Inicio** se ven los cupos ocupados y disponibles de cad
 
 ### Registrar una salida (F4)
 
-1. Presione **F4**, escanee el código del tiquete o escriba la placa.
+1. Presione **F4** desde cualquier pantalla, escanee el código del tiquete o escriba la placa.
 2. PlacaBlanca muestra el tiempo y el valor según la tarifa del vehículo.
 3. Elija el medio de pago. En efectivo, escriba lo que le entregan y verá el cambio.
 4. Confirme. Se imprime el recibo.
