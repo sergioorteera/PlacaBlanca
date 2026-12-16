@@ -68,17 +68,6 @@ function Ajustes({ turno: t }: { turno: FilaTurno }) {
   );
 }
 
-/** Un sobrante igual a lo cobrado por otros medios casi siempre es que se contó como efectivo. */
-function PosibleConteoDeOtrosMedios({ turno: t }: { turno: FilaTurno }) {
-  const otros = t.otrosMedios.reduce((s, m) => s + m.total, 0);
-  if (!t.diferencia || t.diferencia <= 0 || t.diferencia !== otros) return null;
-  return (
-    <div className="mt-1 max-w-[11rem] text-xs whitespace-normal text-slate-600">
-      Es igual a lo cobrado por otros medios de pago: probablemente se contó como efectivo.
-    </div>
-  );
-}
-
 /** Lo cobrado por medios que no son efectivo: no está en el cajón y no entra en el cuadre. */
 function OtrosMedios({ medios }: { medios: FilaTurno["otrosMedios"] }) {
   if (medios.length === 0) return <span className="text-slate-400">—</span>;
@@ -143,8 +132,8 @@ export function PantallaCierres() {
           "Cobrado en efectivo",
           "Efectivo esperado",
           "Efectivo contado",
-          "Diferencia",
           "Otros medios de pago",
+          "Diferencia",
           "",
         ]}
       >
@@ -172,11 +161,10 @@ export function PantallaCierres() {
               {t.efectivo_contado != null ? formatearPesos(t.efectivo_contado) : "—"}
             </Celda>
             <Celda className="whitespace-nowrap">
-              <Diferencia valor={t.diferencia} />
-              <PosibleConteoDeOtrosMedios turno={t} />
+              <OtrosMedios medios={t.otrosMedios} />
             </Celda>
             <Celda className="whitespace-nowrap">
-              <OtrosMedios medios={t.otrosMedios} />
+              <Diferencia valor={t.diferencia} />
             </Celda>
             <Celda className="text-right whitespace-nowrap">
               {t.estado === "cerrado" ? (
