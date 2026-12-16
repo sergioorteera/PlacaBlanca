@@ -5,6 +5,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, SystemTime};
 
 use rusqlite::{Connection, MAIN_DB, OpenFlags};
@@ -19,6 +20,14 @@ const EXTENSION: &str = "db";
 pub const CONSERVAR: usize = 30;
 /// Una copia automática se hace si la última tiene más de este tiempo.
 pub const CADA: Duration = Duration::from_secs(20 * 60 * 60);
+
+/// Una sola copia, rotación o restauración a la vez: al iniciar sesión y al cerrar un turno se
+/// pueden pedir dos copias en el mismo segundo y usarían el mismo archivo temporal.
+static CANDADO: Mutex<()> = Mutex::new(());
+
+fn candado() -> MutexGuard<'static, ()> {
+    CANDADO.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 #[derive(Debug, Serialize)]
 pub struct Copia {
@@ -71,6 +80,11 @@ pub fn listar(carpeta: &Path) -> Resultado<Vec<Copia>> {
 
 /// Copia la base a `carpeta` con la fecha y hora en el nombre, y la verifica.
 pub fn crear(base: &Base, carpeta: &Path, etiqueta: &str) -> Resultado<PathBuf> {
+    let _candado = candado();
+    crear_sin_candado(base, carpeta, etiqueta)
+}
+
+fn crear_sin_candado(base: &Base, carpeta: &Path, etiqueta: &str) -> Resultado<PathBuf> {
     fs::create_dir_all(carpeta)?;
     let ahora = chrono::Local::now().format("%Y%m%d-%H%M%S");
     let etiqueta: String = etiqueta
@@ -156,6 +170,7 @@ pub fn rotar(carpeta: &Path, conservar: usize) -> Resultado<()> {
 
 /// Copia del día: solo si la última tiene más de `CADA`. Devuelve la ruta si hizo una.
 pub fn automatica(base: &Base, carpeta: &Path) -> Resultado<Option<PathBuf>> {
+    let _candado = candado();
     let ultima = listar(carpeta)?.into_iter().next();
     let reciente = ultima.is_some_and(|u| {
         milis(SystemTime::now()).saturating_sub(u.fecha_ms) < CADA.as_millis() as u64
@@ -163,7 +178,7 @@ pub fn automatica(base: &Base, carpeta: &Path) -> Resultado<Option<PathBuf>> {
     if reciente {
         return Ok(None);
     }
-    let ruta = crear(base, carpeta, "")?;
+    let ruta = crear_sin_candado(base, carpeta, "")?;
     rotar(carpeta, CONSERVAR)?;
     Ok(Some(ruta))
 }
@@ -177,6 +192,13 @@ pub fn copiar_a(copia: &Path, carpeta: &Path) -> Resultado<PathBuf> {
         )));
     }
     let destino = carpeta.join(copia.file_name().unwrap_or_default());
+    if let (Ok(a), Ok(b)) = (dunce::canonicalize(copia), dunce::canonicalize(&destino))
+        && a == b
+    {
+        return Err(Error::Otro(
+            "La carpeta adicional es la misma carpeta de copias del programa. Elija una memoria USB o una carpeta de la nube.".into(),
+        ));
+    }
     fs::copy(copia, &destino)?;
     Ok(destino)
 }
@@ -197,8 +219,9 @@ fn esquema(c: &Connection) -> Resultado<Vec<(String, String, String)>> {
 /// Si la copia, ya migrada, no queda con el mismo esquema que esta versión (por ejemplo, le
 /// quitaron disparadores) o falla una migración, se vuelve a lo que había.
 pub fn restaurar(base: &Base, origen: &Path, carpeta: &Path) -> Resultado<PathBuf> {
+    let _candado = candado();
     verificar(origen)?;
-    let respaldo = crear(base, carpeta, "antes-de-restaurar")?;
+    let respaldo = crear_sin_candado(base, carpeta, "antes-de-restaurar")?;
     base.con(|c| {
         let esperado = esquema(c)?;
         c.restore(MAIN_DB, origen, None::<fn(rusqlite::backup::Progress)>)?;
@@ -267,6 +290,17 @@ mod pruebas {
         assert!(automatica(&base, &copias).unwrap().is_none());
         rotar(&copias, 1).unwrap();
         assert_eq!(listar(&copias).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn no_copia_un_archivo_sobre_si_mismo() {
+        let dir = tempfile::tempdir().unwrap();
+        let copia = dir.path().join("placablanca-1.db");
+        fs::write(&copia, b"datos").unwrap();
+        assert!(copiar_a(&copia, dir.path()).is_err());
+        assert_eq!(fs::read(&copia).unwrap(), b"datos");
+        let otra = tempfile::tempdir().unwrap();
+        assert!(copiar_a(&copia, otra.path()).is_ok());
     }
 
     #[test]
