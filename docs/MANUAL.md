@@ -81,7 +81,9 @@ diferencia (sobrante o faltante) en **Caja, Cierres de caja**.
 
 En **Mensualidades** se venden y renuevan los planes de los clientes fijos:
 
-1. Haga clic en vender, escriba la placa, los datos del cliente y elija el plan.
+1. Haga clic en vender, escriba la placa, los datos del cliente (nombre, tipo y número de
+   documento, celular) y elija el plan. La placa debe corresponder al tipo de vehículo del
+   plan: ABC123 para carro, ABC12D para moto.
 2. Elija el medio de pago y confirme. Se imprime el recibo.
 
 La lista muestra las mensualidades vigentes, las que están por vencer y las vencidas. Para

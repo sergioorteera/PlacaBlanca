@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type NuevoUsuarioForm, esquemaNuevoUsuario } from "@/core/configuracion/esquemas";
 import { formatearFechaHora } from "@/core/fechas";
 import { NOMBRE_ROL, type Rol } from "@/core/permisos";
+import { validarNombrePersona } from "@/core/validacion/colombia";
 import {
   type Usuario,
   actualizarUsuario,
@@ -119,13 +120,13 @@ function DialogoNuevo({ onCerrar }: { onCerrar: () => void }) {
     <Dialogo titulo="Nuevo usuario" abierto onCerrar={onCerrar}>
       <form onSubmit={enviar}>
         <Campo etiqueta="Nombre completo" error={errores.nombre}>
-          <input {...campo("nombre")} autoFocus />
+          <input maxLength={60} {...campo("nombre")} autoFocus />
         </Campo>
         <Campo etiqueta="Usuario para ingresar" error={errores.usuario}>
-          <input {...campo("usuario")} autoComplete="off" />
+          <input maxLength={30} {...campo("usuario")} autoComplete="off" />
         </Campo>
         <Campo etiqueta="Clave inicial (la persona puede cambiarla después)" error={errores.clave}>
-          <input type="password" {...campo("clave")} autoComplete="new-password" />
+          <input maxLength={64} type="password" {...campo("clave")} autoComplete="new-password" />
         </Campo>
         <SelectorRol valor={datos.rol} onCambio={(rol) => setDatos((d) => ({ ...d, rol }))} />
         {crear.error && <Aviso tipo="error">{mensajeError(crear.error)}</Aviso>}
@@ -149,8 +150,11 @@ function DialogoEditar({ usuario, onCerrar }: { usuario: Usuario; onCerrar: () =
   const [rol, setRol] = useState<Rol>(usuario.rol);
   const [activo, setActivo] = useState(usuario.activo === 1);
   const esUsted = usuario.id === sesion?.usuario_id;
+  // Los nombres guardados antes de esta regla se pueden dejar como están.
+  const errorNombre = nombre === usuario.nombre ? null : validarNombrePersona(nombre);
   const guardar = useMutation({
-    mutationFn: () => actualizarUsuario(sesion, { id: usuario.id, nombre, rol, activo }),
+    mutationFn: () =>
+      actualizarUsuario(sesion, { id: usuario.id, nombre: nombre.trim().replace(/\s+/g, " "), rol, activo }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: claveUsuarios });
       qc.invalidateQueries({ queryKey: clavesSesion.sesion });
@@ -166,8 +170,9 @@ function DialogoEditar({ usuario, onCerrar }: { usuario: Usuario; onCerrar: () =
           guardar.mutate();
         }}
       >
-        <Campo etiqueta="Nombre completo">
+        <Campo etiqueta="Nombre completo" error={errorNombre ?? undefined}>
           <input
+            maxLength={60}
             className={claseEntrada}
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
@@ -189,7 +194,7 @@ function DialogoEditar({ usuario, onCerrar }: { usuario: Usuario; onCerrar: () =
           <Boton type="button" variante="secundario" onClick={onCerrar}>
             Cancelar
           </Boton>
-          <Boton type="submit" disabled={!nombre.trim() || guardar.isPending}>
+          <Boton type="submit" disabled={!!errorNombre || guardar.isPending}>
             Guardar
           </Boton>
         </AccionesDialogo>
@@ -221,6 +226,7 @@ function DialogoClave({ usuario, onCerrar }: { usuario: Usuario; onCerrar: () =>
         >
           <Campo etiqueta="Clave nueva (mínimo 4 caracteres)">
             <input
+              maxLength={64}
               type="password"
               className={claseEntrada}
               value={clave}

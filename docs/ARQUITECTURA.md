@@ -202,6 +202,17 @@ placa con mensualidad vigente no se cobra.
 - Las bases que ya tenían usuarios al llegar la migración `0009_asistente` lo dan por hecho,
   para no mostrarlo a parqueaderos que ya estaban funcionando.
 
+## Validaciones
+
+- `core/validacion/colombia.ts`: tipos de documento de la DIAN (CC, CE, NIT, PA, PPT, TI),
+  NIT con dígito de verificación (módulo 11), teléfonos de 10 dígitos (celular por 3, fijo por 60) y nombres de personas. `core/operacion/placas.ts`: formatos de placa del Ministerio de
+  Transporte; un tipo de vehículo llamado carro o moto exige su formato.
+- Las reglas viven en los esquemas de Zod y los repositorios las vuelven a aplicar, así que una
+  pantalla no puede saltárselas.
+- `ui/entradas.tsx`: los campos de dinero (`EntradaPesos`, $ 1.500 COP) y de enteros son de
+  texto, solo aceptan dígitos y no dejan pasar del máximo. Documento y teléfono filtran lo que no
+  cabe. Todo campo de texto tiene `maxLength` igual al máximo del esquema.
+
 ## Escalabilidad
 
 | Necesidad futura                | Cómo la soporta el diseño                                                                  |

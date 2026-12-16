@@ -13,8 +13,8 @@ import {
   claseEntrada,
   erroresPorCampo,
   mensajeError,
-  numeroDe,
 } from "@/ui/componentes";
+import { EntradaDocumento, EntradaEntero, EntradaTelefono } from "@/ui/entradas";
 
 export function PantallaParqueadero() {
   const parqueadero = useParqueadero();
@@ -40,14 +40,19 @@ function Formulario({ inicial }: { inicial: DatosParqueaderoForm }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: claves.parqueadero }),
   });
 
+  const poner = <K extends keyof DatosParqueaderoForm>(k: K, v: DatosParqueaderoForm[K]) => {
+    guardar.reset();
+    setDatos((d) => ({ ...d, [k]: v }));
+  };
   const enviar = (e: FormEvent) => {
     e.preventDefault();
     const r = esquemaParqueadero.safeParse(datos);
     setErrores(r.success ? {} : erroresPorCampo(r.error.issues));
     if (r.success) guardar.mutate(r.data);
   };
-  const texto = (k: keyof DatosParqueaderoForm) => ({
+  const texto = (k: keyof DatosParqueaderoForm, maxLength: number) => ({
     className: claseEntrada,
+    maxLength,
     value: String(datos[k]),
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
       guardar.reset();
@@ -63,21 +68,26 @@ function Formulario({ inicial }: { inicial: DatosParqueaderoForm }) {
       />
       <Tarjeta titulo="Negocio">
         <Campo etiqueta="Nombre" error={errores.nombre}>
-          <input {...texto("nombre")} />
+          <input {...texto("nombre", 60)} />
         </Campo>
         <div className="grid grid-cols-2 gap-4">
-          <Campo etiqueta="NIT" error={errores.nit}>
-            <input {...texto("nit")} placeholder="900123456-7" />
+          <Campo etiqueta="NIT o cédula" error={errores.nit}>
+            <EntradaDocumento
+              largoMaximo={12}
+              placeholder="900123456-8"
+              valor={datos.nit}
+              onCambio={(v) => poner("nit", v)}
+            />
           </Campo>
           <Campo etiqueta="Teléfono" error={errores.telefono}>
-            <input {...texto("telefono")} />
+            <EntradaTelefono valor={datos.telefono} onCambio={(v) => poner("telefono", v)} />
           </Campo>
         </div>
         <Campo etiqueta="Dirección" error={errores.direccion}>
-          <input {...texto("direccion")} />
+          <input {...texto("direccion", 120)} />
         </Campo>
         <Campo etiqueta="Leyenda al final del recibo" error={errores.leyenda_recibo}>
-          <input {...texto("leyenda_recibo")} />
+          <input {...texto("leyenda_recibo", 200)} />
         </Campo>
       </Tarjeta>
       <Tarjeta titulo="Seguridad">
@@ -85,16 +95,11 @@ function Formulario({ inicial }: { inicial: DatosParqueaderoForm }) {
           etiqueta="Cerrar la sesión tras estos minutos sin uso (0 = nunca)"
           error={errores.minutos_bloqueo}
         >
-          <input
-            type="number"
-            min={0}
+          <EntradaEntero
             max={480}
-            className={claseEntrada}
-            value={datos.minutos_bloqueo}
-            onChange={(e) => {
-              guardar.reset();
-              setDatos((d) => ({ ...d, minutos_bloqueo: numeroDe(e.target.value) ?? 0 }));
-            }}
+            sufijo="min"
+            valor={datos.minutos_bloqueo}
+            onCambio={(n) => poner("minutos_bloqueo", n ?? 0)}
           />
         </Campo>
       </Tarjeta>

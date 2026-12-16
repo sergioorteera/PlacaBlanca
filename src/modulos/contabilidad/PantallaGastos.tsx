@@ -24,6 +24,7 @@ import {
   mensajeError,
   numeroDe,
 } from "@/ui/componentes";
+import { EntradaPesos } from "@/ui/entradas";
 import { clavesContabilidad, useCategorias, useGastos } from "./consultas";
 import { SelectorRango } from "./SelectorRango";
 
@@ -189,13 +190,10 @@ function FormularioGasto() {
             </select>
           </Campo>
           <Campo etiqueta="Valor" error={errores.valor}>
-            <input
-              type="number"
-              min={1}
-              step={1}
-              className={claseEntrada}
-              value={valorTexto}
-              onChange={(e) => setValorTexto(e.target.value)}
+            <EntradaPesos
+              max={100_000_000}
+              valor={numeroDe(valorTexto)}
+              onCambio={(n) => setValorTexto(n == null ? "" : String(n))}
             />
           </Campo>
           <Campo etiqueta="Pagado con" error={errores.medio_pago_id}>

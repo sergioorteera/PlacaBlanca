@@ -37,6 +37,7 @@ export function DialogoCambiarClave({ abierto, onCerrar }: { abierto: boolean; o
         <form onSubmit={enviar}>
           <Campo etiqueta="Clave actual">
             <input
+              maxLength={64}
               type="password"
               className={claseEntrada}
               value={actual}
@@ -46,6 +47,7 @@ export function DialogoCambiarClave({ abierto, onCerrar }: { abierto: boolean; o
           </Campo>
           <Campo etiqueta="Clave nueva (mínimo 4 caracteres)">
             <input
+              maxLength={64}
               type="password"
               className={claseEntrada}
               value={nueva}
@@ -54,6 +56,7 @@ export function DialogoCambiarClave({ abierto, onCerrar }: { abierto: boolean; o
           </Campo>
           <Campo etiqueta="Repita la clave nueva" error={noCoinciden ? "Las claves no coinciden" : undefined}>
             <input
+              maxLength={64}
               type="password"
               className={claseEntrada}
               value={confirmacion}

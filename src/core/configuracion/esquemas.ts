@@ -1,5 +1,6 @@
 /** Validaciones de los formularios de configuración. Mensajes en español para el usuario. */
 import { z } from "zod";
+import { zNitOCedula, zNombrePersona, zTelefono } from "../validacion/colombia";
 
 const texto = (campo: string, max = 120) =>
   z.string().trim().min(1, `Escriba ${campo}`).max(max, `Máximo ${max} caracteres`);
@@ -13,9 +14,9 @@ const pesos = (campo: string) =>
 
 export const esquemaParqueadero = z.object({
   nombre: texto("el nombre del parqueadero", 60),
-  nit: z.string().trim().max(20),
+  nit: zNitOCedula,
   direccion: z.string().trim().max(120),
-  telefono: z.string().trim().max(40),
+  telefono: zTelefono,
   leyenda_recibo: texto("la leyenda del recibo", 200),
   minutos_bloqueo: z.number().int().min(0, "Use 0 para no bloquear nunca").max(480, "Máximo 480 minutos"),
 });
@@ -101,7 +102,7 @@ export const NOMBRE_MODALIDAD: Record<TarifaForm["modalidad"], string> = {
 };
 
 export const esquemaNuevoUsuario = z.object({
-  nombre: texto("el nombre de la persona", 60),
+  nombre: zNombrePersona(60),
   usuario: z
     .string()
     .trim()

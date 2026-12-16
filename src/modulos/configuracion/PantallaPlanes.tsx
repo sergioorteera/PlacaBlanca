@@ -20,8 +20,8 @@ import {
   claseEntrada,
   erroresPorCampo,
   mensajeError,
-  numeroDe,
 } from "@/ui/componentes";
+import { EntradaEntero, EntradaPesos } from "@/ui/entradas";
 
 export function PantallaPlanes() {
   const planes = usePlanes();
@@ -103,6 +103,7 @@ function DialogoPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () => vo
       <form onSubmit={enviar}>
         <Campo etiqueta="Nombre" error={errores.nombre}>
           <input
+            maxLength={40}
             className={claseEntrada}
             value={datos.nombre}
             placeholder="Mensualidad carro"
@@ -130,23 +131,15 @@ function DialogoPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () => vo
         </Campo>
         <div className="grid grid-cols-2 gap-4">
           <Campo etiqueta="Días" error={errores.dias}>
-            <input
-              type="number"
-              min={1}
-              className={claseEntrada}
-              value={datos.dias}
-              onChange={(e) => setDatos((d) => ({ ...d, dias: numeroDe(e.target.value) ?? 0 }))}
+            <EntradaEntero
+              max={366}
+              sufijo="días"
+              valor={datos.dias}
+              onCambio={(n) => setDatos((d) => ({ ...d, dias: n ?? 0 }))}
             />
           </Campo>
           <Campo etiqueta="Valor" error={errores.valor}>
-            <input
-              type="number"
-              min={0}
-              step={1}
-              className={claseEntrada}
-              value={datos.valor}
-              onChange={(e) => setDatos((d) => ({ ...d, valor: numeroDe(e.target.value) ?? 0 }))}
-            />
+            <EntradaPesos valor={datos.valor} onCambio={(n) => setDatos((d) => ({ ...d, valor: n ?? 0 }))} />
           </Campo>
         </div>
         <Casilla

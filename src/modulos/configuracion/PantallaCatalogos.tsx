@@ -29,8 +29,8 @@ import {
   claseEntrada,
   erroresPorCampo,
   mensajeError,
-  numeroDe,
 } from "@/ui/componentes";
+import { EntradaEntero } from "@/ui/entradas";
 
 // ---------- Tipos de vehículo ----------
 
@@ -101,6 +101,7 @@ function DialogoTipo({ tipo, onCerrar }: { tipo: TipoVehiculo | null; onCerrar: 
       <form onSubmit={enviar}>
         <Campo etiqueta="Nombre" error={errores.nombre}>
           <input
+            maxLength={30}
             className={claseEntrada}
             value={datos.nombre}
             onChange={(e) => setDatos((d) => ({ ...d, nombre: e.target.value }))}
@@ -108,12 +109,10 @@ function DialogoTipo({ tipo, onCerrar }: { tipo: TipoVehiculo | null; onCerrar: 
           />
         </Campo>
         <Campo etiqueta="Cupos" error={errores.cupos}>
-          <input
-            type="number"
-            min={0}
-            className={claseEntrada}
-            value={datos.cupos}
-            onChange={(e) => setDatos((d) => ({ ...d, cupos: numeroDe(e.target.value) ?? 0 }))}
+          <EntradaEntero
+            max={10_000}
+            valor={datos.cupos}
+            onCambio={(n) => setDatos((d) => ({ ...d, cupos: n ?? 0 }))}
           />
         </Campo>
         <Casilla
@@ -205,6 +204,7 @@ function DialogoMedio({ medio, onCerrar }: { medio: MedioPago | null; onCerrar: 
       <form onSubmit={enviar}>
         <Campo etiqueta="Nombre" error={errores.nombre}>
           <input
+            maxLength={30}
             className={claseEntrada}
             value={datos.nombre}
             onChange={(e) => setDatos((d) => ({ ...d, nombre: e.target.value }))}

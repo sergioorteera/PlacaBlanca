@@ -30,6 +30,7 @@ export function PantallaIngreso({ aviso }: { aviso?: string }) {
       <form onSubmit={enviar} className="mt-3">
         <Campo etiqueta="Usuario">
           <input
+            maxLength={30}
             className={claseEntrada}
             value={usuario}
             onChange={(e) => setUsuario(e.target.value)}
@@ -39,6 +40,7 @@ export function PantallaIngreso({ aviso }: { aviso?: string }) {
         </Campo>
         <Campo etiqueta="Clave">
           <input
+            maxLength={64}
             type="password"
             className={claseEntrada}
             value={clave}

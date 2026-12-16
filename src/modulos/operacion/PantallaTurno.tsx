@@ -21,10 +21,10 @@ import {
   Dialogo,
   Encabezado,
   Tarjeta,
-  claseEntrada,
   mensajeError,
   numeroDe,
 } from "@/ui/componentes";
+import { EntradaPesos } from "@/ui/entradas";
 import { AbrirTurno } from "./AbrirTurno";
 import { ArqueoCaja, totalConteoSeguro } from "./ArqueoCaja";
 import { useRefrescarOperacion, useResumenTurno, useTurnoAbierto } from "./consultas";
@@ -218,13 +218,11 @@ export function PantallaTurno() {
               etiqueta="Efectivo contado en caja"
               error={contadoTexto && contadoInvalido ? "Escriba un valor en pesos" : undefined}
             >
-              <input
-                className={`${claseEntrada} max-w-sm`}
-                type="number"
-                min={0}
-                step={50}
-                value={contadoTexto}
-                onChange={(e) => setContadoTexto(e.target.value)}
+              <EntradaPesos
+                max={100_000_000}
+                className="max-w-sm"
+                valor={numeroDe(contadoTexto)}
+                onCambio={(n) => setContadoTexto(n == null ? "" : String(n))}
               />
             </Campo>
           )}
@@ -363,14 +361,12 @@ function MovimientosCaja({ turno }: { turno: Turno }) {
               ))}
           </select>
         )}
-        <input
-          className="w-36 rounded border border-slate-300 px-3 py-2 text-sm"
-          type="number"
-          min={1}
-          step={1}
+        <EntradaPesos
+          max={100_000_000}
           placeholder="Valor"
-          value={valorTexto}
-          onChange={(e) => setValorTexto(e.target.value)}
+          className="w-36"
+          valor={numeroDe(valorTexto)}
+          onCambio={(n) => setValorTexto(n == null ? "" : String(n))}
         />
         <input
           className="min-w-48 flex-1 rounded border border-slate-300 px-3 py-2 text-sm"

@@ -33,16 +33,16 @@ export function PantallaPrimerAdmin() {
       </p>
       <form onSubmit={enviar}>
         <Campo etiqueta="Nombre completo" error={errores.nombre}>
-          <input {...campo("nombre")} autoFocus />
+          <input maxLength={60} {...campo("nombre")} autoFocus />
         </Campo>
         <Campo etiqueta="Usuario para ingresar" error={errores.usuario}>
-          <input {...campo("usuario")} autoComplete="username" />
+          <input maxLength={30} {...campo("usuario")} autoComplete="username" />
         </Campo>
         <Campo etiqueta="Clave" error={errores.clave}>
-          <input type="password" {...campo("clave")} autoComplete="new-password" />
+          <input maxLength={64} type="password" {...campo("clave")} autoComplete="new-password" />
         </Campo>
         <Campo etiqueta="Repita la clave" error={errores.confirmacion}>
-          <input type="password" {...campo("confirmacion")} autoComplete="new-password" />
+          <input maxLength={64} type="password" {...campo("confirmacion")} autoComplete="new-password" />
         </Campo>
         <Boton type="submit" className="mt-2 w-full" disabled={crear.isPending}>
           Crear administrador e ingresar

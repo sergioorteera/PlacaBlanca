@@ -4,6 +4,7 @@
  * puede cambiar después en Configuración.
  */
 import { z } from "zod";
+import { zNitOCedula, zTelefono } from "../validacion/colombia";
 import type { TarifaForm } from "./esquemas";
 
 const pesos = z
@@ -42,9 +43,9 @@ export type VehiculoAsistente = z.infer<typeof esquemaVehiculoAsistente>;
 
 export const esquemaDatosAsistente = z.object({
   nombre: z.string().trim().min(1, "Escriba el nombre del parqueadero").max(60, "Máximo 60 caracteres"),
-  nit: z.string().trim().max(20, "Máximo 20 caracteres"),
+  nit: zNitOCedula,
   direccion: z.string().trim().max(120, "Máximo 120 caracteres"),
-  telefono: z.string().trim().max(40, "Máximo 40 caracteres"),
+  telefono: zTelefono,
 });
 
 export const esquemaAsistente = esquemaDatosAsistente

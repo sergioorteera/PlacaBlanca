@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Aviso, Boton, Campo, Encabezado, Tarjeta, claseEntrada, mensajeError } from "@/ui/componentes";
+import { EntradaEntero } from "@/ui/entradas";
 import { ahoraIso } from "@/core/fechas";
 import {
   type ConfigImpresora,
@@ -162,6 +163,7 @@ export function PantallaImpresora() {
           {(config.conexion === "red" || config.conexion === "archivo") && (
             <Campo etiqueta={AYUDA_DESTINO[config.conexion] ?? "Destino"} error={errorDestino}>
               <input
+                maxLength={120}
                 className={claseEntrada}
                 value={config.destino}
                 onChange={(e) => cambiar("destino", e.target.value)}
@@ -203,13 +205,10 @@ export function PantallaImpresora() {
               </select>
             </Campo>
             <Campo etiqueta="Número en la impresora">
-              <input
-                type="number"
-                min={0}
+              <EntradaEntero
                 max={255}
-                className={claseEntrada}
-                value={config.numeroPaginaCodigos}
-                onChange={(e) => cambiar("numeroPaginaCodigos", Number(e.target.value))}
+                valor={config.numeroPaginaCodigos}
+                onCambio={(n) => cambiar("numeroPaginaCodigos", n ?? 0)}
               />
             </Campo>
           </div>

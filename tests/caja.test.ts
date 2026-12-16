@@ -142,6 +142,7 @@ describe("caja", () => {
       {
         placa: "XYZ987",
         cliente_nombre: "Luz",
+        cliente_tipo_documento: "CC",
         cliente_documento: "",
         cliente_telefono: "",
         plan_id: plan.id,

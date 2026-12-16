@@ -21,10 +21,10 @@ import {
   Encabezado,
   Insignia,
   Tabla,
-  claseEntrada,
   mensajeError,
   numeroDe,
 } from "@/ui/componentes";
+import { EntradaPesos } from "@/ui/entradas";
 
 const claveTurnos = ["turnos"] as const;
 
@@ -187,14 +187,11 @@ function DialogoCerrarAjeno({
           <strong>{resumen.data ? formatearPesos(resumen.data.efectivoEsperado) : "…"}</strong> en efectivo.
         </p>
         <Campo etiqueta="Efectivo contado">
-          <input
-            className={claseEntrada}
-            type="number"
-            min={0}
-            step={50}
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
+          <EntradaPesos
+            max={100_000_000}
             autoFocus
+            valor={numeroDe(texto)}
+            onCambio={(n) => setTexto(n == null ? "" : String(n))}
           />
         </Campo>
         {cerrar.error && <Aviso tipo="error">{mensajeError(cerrar.error)}</Aviso>}

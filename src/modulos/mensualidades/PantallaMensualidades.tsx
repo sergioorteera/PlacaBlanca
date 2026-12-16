@@ -37,7 +37,7 @@ function lineasRecibo(p: Parqueadero, m: Mensualidad, esCopia = false) {
   return plantillaReciboMensualidad(p, p.ancho_papel, {
     consecutivo_recibo: m.consecutivo_recibo,
     cliente: m.cliente,
-    documento: m.documento,
+    documento: m.documento ? `${m.tipo_documento} ${m.documento}` : "",
     placa: m.placa,
     tipo_vehiculo: m.tipo_vehiculo,
     plan: m.plan,
@@ -137,6 +137,7 @@ export function PantallaMensualidades() {
         <input
           className="ml-auto w-64 rounded border border-slate-300 px-3 py-1.5 text-sm"
           placeholder="Buscar por placa o cliente"
+          maxLength={40}
           value={buscar}
           onChange={(e) => setBuscar(e.target.value)}
         />

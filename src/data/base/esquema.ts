@@ -2,6 +2,7 @@
  * Tipos de las 19 tablas para Kysely. Deben coincidir con migrations/*.sql.
  * Fechas: texto ISO 8601 con zona. Dinero: pesos enteros. Booleanos: 0 o 1.
  */
+import type { TipoDocumento } from "@/core/validacion/colombia";
 type Bool = 0 | 1;
 
 export interface TablaParqueadero {
@@ -87,6 +88,7 @@ export interface TablaConsecutivos {
 export interface TablaClientes {
   id: string;
   nombre: string;
+  tipo_documento: TipoDocumento;
   documento: string;
   telefono: string;
   correo: string;
