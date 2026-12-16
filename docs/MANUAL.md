@@ -147,13 +147,23 @@ PlacaBlanca hace sola una copia al día (al iniciar sesión o al cerrar un turno
 - **Restaurar** una copia. Antes de restaurar, PlacaBlanca guarda una copia de lo que hay
   ahora, por si se arrepiente. Después de restaurar, todos deben volver a iniciar sesión.
 
-## 8. Usuarios y claves
+## 8. Instalar una versión nueva
+
+PlacaBlanca no se actualiza solo. Para pasar a una versión nueva:
+
+1. Cierre los turnos abiertos y haga una copia en **Configuración, Copias de seguridad**.
+2. Cierre PlacaBlanca y ejecute el instalador de la versión nueva.
+
+Los datos se conservan: están en la carpeta de datos de Windows, no en la del programa. Al
+abrir, PlacaBlanca pone la base al día por su cuenta.
+
+## 9. Usuarios y claves
 
 En **Administración, Usuarios** el administrador crea usuarios, cambia su rol, los desactiva
 y les pone una clave nueva si la olvidan. Cada persona puede cambiar su propia clave desde
 su nombre, en el menú.
 
-## 9. Preguntas frecuentes
+## 10. Preguntas frecuentes
 
 **"El tipo de vehículo no tiene tarifa vigente".** Ese vehículo no tiene precio. El
 administrador debe crearle una tarifa en **Configuración, Tarifas**.
