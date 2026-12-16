@@ -141,6 +141,13 @@ function interpretar(b) {
     } else texto.push(c);
   }
   if (texto.length) renglon(decodificar(texto, pagina));
+  // Un separador de 32 guiones es un documento de 58 mm: en un papel más ancho se ve corrido a
+  // la izquierda, igual que en una impresora de 80 mm con la app configurada en 58 mm.
+  if (ANCHO !== 32 && salida.includes("-".repeat(32)))
+    avisos.push(
+      "El documento es para papel de 58 mm y sale corrido a la izquierda. Ajuste el ancho del papel en " +
+        "Impresora o abra la impresora simulada con --ancho 32.",
+    );
   return { papel: salida.join("\n"), avisos, pagina };
 }
 

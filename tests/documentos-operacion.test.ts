@@ -118,7 +118,8 @@ describe("documentos de la operación", () => {
         ciego: true,
       }),
     ).join("\n");
-    expect(texto).toMatch(/OTROS MEDIOS \(NO VAN EN CAJA\)/);
+    expect(texto).toMatch(/OTROS MEDIOS DE PAGO/);
+    expect(texto).toMatch(/No están en el cajón/);
     expect(texto).toMatch(/Nequi \(2\)\s+\$ 6\.000/);
     expect(texto).not.toMatch(/Tarjeta/);
     expect(texto).not.toMatch(/Esperado/);

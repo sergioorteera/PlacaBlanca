@@ -50,6 +50,14 @@ describe("vistaPrevia", () => {
     expect(v[0]).toBe(" ".repeat(14) + "HOLA");
     expect(v[1].startsWith("✂")).toBe(true);
   });
+
+  it("la letra grande ocupa el doble y se centra sobre todo el papel", () => {
+    const [v] = vistaPrevia([{ tipo: "texto", texto: "PARQUEO", tamano: 2, alineacion: "centro" }], 80).split(
+      "\n",
+    );
+    // 7 letras al doble = 13 columnas con los espacios; centradas en 48.
+    expect(v).toBe(" ".repeat(17) + "P A R Q U E O");
+  });
 });
 
 describe("partirTexto con espacios de alineación", () => {

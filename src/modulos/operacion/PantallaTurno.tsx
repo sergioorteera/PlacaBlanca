@@ -216,12 +216,14 @@ export function PantallaTurno() {
       <Tarjeta titulo={ciego ? "Cerrar turno (cierre ciego)" : "Cerrar turno"}>
         <p className="mb-3 text-sm text-slate-600">
           Cuente solo el efectivo del cajón (billetes y monedas), incluida la base. No sume lo cobrado por
-          Nequi, tarjeta u otros medios: eso no está en el cajón.
+          otros medios de pago: eso no está en el cajón.
           {ciego && " El administrador revisa si cuadra."}
         </p>
         {r && r.otrosMedios.length > 0 && (
           <div className="mb-3 rounded border border-slate-200 bg-slate-50 p-3 text-sm">
-            <div className="mb-1 font-medium">Cobrado por otros medios (no lo cuente en el cajón)</div>
+            <div className="mb-1 font-medium">
+              Cobrado por otros medios de pago (no lo cuente en el cajón)
+            </div>
             {r.otrosMedios.map((m) => (
               <div key={m.id} className="flex justify-between">
                 <span>
@@ -243,7 +245,7 @@ export function PantallaTurno() {
           ) : (
             <Campo
               etiqueta="Efectivo contado en caja"
-              ayuda="Todo el efectivo del cajón, incluida la base con la que abrió. Sin Nequi, tarjeta ni otros medios."
+              ayuda="Todo el efectivo del cajón, incluida la base con la que abrió. Sin lo cobrado por otros medios de pago."
               error={contadoTexto && contadoInvalido ? "Escriba un valor en pesos" : undefined}
             >
               <EntradaPesos

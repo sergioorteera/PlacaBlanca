@@ -172,13 +172,14 @@ export function plantillaCierre(p: DatosParqueadero, ancho: AnchoPapel, c: Datos
       separador(cols),
     );
   }
-  // Lo cobrado por Nequi, tarjeta, etc. no está en el cajón: va aparte para que nadie lo sume
+  // Lo cobrado por otros medios de pago no está en el cajón: va aparte para que nadie lo sume
   // al efectivo contado. También en el cierre ciego, porque no revela el efectivo esperado.
   const otros = c.porMedio.filter((m) => m.es_efectivo != null && !m.es_efectivo && m.total > 0);
   if (c.ciego && otros.length > 0) {
     lineas.push(
-      { tipo: "texto", texto: "OTROS MEDIOS (NO VAN EN CAJA)", negrita: true },
+      { tipo: "texto", texto: "OTROS MEDIOS DE PAGO", negrita: true },
       ...otros.map((m) => fila(`${m.nombre} (${m.cantidad})`, formatearPesos(m.total))),
+      ...parrafo("No están en el cajón: no se cuentan como efectivo.", ancho),
       separador(cols),
     );
   }
@@ -202,7 +203,7 @@ export function plantillaCierre(p: DatosParqueadero, ancho: AnchoPapel, c: Datos
       fila("Diferencia", diferencia, true),
     );
     if (otros.length > 0)
-      lineas.push(...parrafo("Solo efectivo: Nequi, tarjeta y demás medios no se cuentan en caja.", ancho));
+      lineas.push(...parrafo("Solo efectivo: los otros medios de pago no se cuentan en caja.", ancho));
   }
   lineas.push(
     { tipo: "avanzar", lineas: 2 },
