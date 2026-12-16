@@ -198,7 +198,10 @@ const rutas = process.env.RUTAS?.split(",") ?? [
   "/contabilidad/reportes",
   "/contabilidad/gastos",
   "/configuracion/parqueadero",
+  "/configuracion/tipos",
   "/configuracion/tarifas",
+  "/configuracion/planes",
+  "/configuracion/copias",
   "/configuracion/impresora",
   "/usuarios",
 ];

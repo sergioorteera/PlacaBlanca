@@ -23,14 +23,16 @@ export function AbrirTurno() {
   }
 
   return (
-    <div className="max-w-md">
+    <div>
       <Tarjeta titulo="Abrir turno">
         <p className="mb-4 text-sm text-slate-600">
-          Para registrar entradas y salidas abra su turno. Indique el efectivo con el que empieza la caja.
+          Para registrar entradas y salidas abra su turno. Todo lo que cobre queda a su nombre hasta que lo
+          cierre.
         </p>
         <form onSubmit={enviar}>
           <Campo
             etiqueta="Base inicial en efectivo"
+            ayuda="El dinero que hay en el cajón al empezar, por ejemplo el sencillo para dar cambio. Al cerrar se le suma a lo cobrado en efectivo."
             error={invalido ? "Escriba un valor en pesos" : undefined}
           >
             <EntradaPesos

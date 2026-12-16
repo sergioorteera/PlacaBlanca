@@ -16,6 +16,8 @@ import {
   Dialogo,
   Encabezado,
   Entrada,
+  FilaVacia,
+  Guia,
   Insignia,
   Tabla,
   claseEntrada,
@@ -29,13 +31,18 @@ export function PantallaPlanes() {
   const [editando, setEditando] = useState<Plan | "nuevo" | null>(null);
 
   return (
-    <div className="max-w-4xl">
+    <div className="mx-auto max-w-4xl">
       <Encabezado
         titulo="Planes de mensualidad"
         descripcion="Lo que se ofrece a los clientes fijos. Cambiar un plan no altera las mensualidades ya vendidas."
       >
         <Boton onClick={() => setEditando("nuevo")}>Agregar plan</Boton>
       </Encabezado>
+      <Guia>
+        Un plan es lo que se le vende a un cliente fijo, por ejemplo &quot;Mes carro&quot;, 30 días por $
+        180.000. Mientras la mensualidad esté vigente, el vehículo entra y sale sin pagar. Cree aquí los
+        planes y véndalos en Mensualidades.
+      </Guia>
       <Tabla columnas={["Plan", "Vehículo", "Días", "Valor", "Estado", ""]}>
         {planes.data?.map((p) => (
           <tr key={p.id}>
@@ -54,11 +61,7 @@ export function PantallaPlanes() {
           </tr>
         ))}
         {planes.data?.length === 0 && (
-          <tr>
-            <Celda className="text-slate-500">
-              Aún no hay planes. Agregue uno para vender mensualidades.
-            </Celda>
-          </tr>
+          <FilaVacia>Aún no hay planes. Agregue uno para vender mensualidades.</FilaVacia>
         )}
       </Tabla>
       {planes.error && <Aviso tipo="error">{mensajeError(planes.error)}</Aviso>}
@@ -133,7 +136,11 @@ function DialogoPlan({ plan, onCerrar }: { plan: Plan | null; onCerrar: () => vo
           </select>
         </Campo>
         <div className="grid grid-cols-2 gap-4">
-          <Campo etiqueta="Días" error={errores.dias}>
+          <Campo
+            etiqueta="Días"
+            error={errores.dias}
+            ayuda="Cuántos días cubre desde que se vende. Un mes: 30."
+          >
             <EntradaEntero
               max={366}
               sufijo="días"

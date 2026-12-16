@@ -19,7 +19,18 @@ import { useRefrescarOperacion, useTurnoAbierto } from "@/modulos/operacion/cons
 import { useDocumentos } from "@/modulos/operacion/documentos";
 import { VistaDocumento } from "@/modulos/operacion/VistaDocumento";
 import { claves, useMensualidades, useParqueadero } from "@/modulos/parqueadero/consultas";
-import { Aviso, Boton, Celda, Encabezado, Entrada, Insignia, Tabla, mensajeError } from "@/ui/componentes";
+import {
+  Aviso,
+  Boton,
+  Celda,
+  Encabezado,
+  Entrada,
+  FilaVacia,
+  Guia,
+  Insignia,
+  Tabla,
+  mensajeError,
+} from "@/ui/componentes";
 import { DialogoVenta } from "./DialogoVenta";
 
 const TONO: Record<EstadoMensualidad, "verde" | "gris" | "azul" | "ambar" | "rojo"> = {
@@ -110,12 +121,22 @@ export function PantallaMensualidades() {
   );
 
   return (
-    <div className="max-w-6xl">
+    <div className="mx-auto max-w-6xl">
       <Encabezado titulo="Mensualidades" descripcion="Clientes fijos: vender, renovar y ver vencimientos.">
         <Boton onClick={() => setDialogo({ renovar: null })} disabled={!turno.data}>
           Vender mensualidad
         </Boton>
       </Encabezado>
+      <Guia
+        pasos={[
+          "Presione Vender mensualidad, escriba la placa y los datos del cliente y elija el plan.",
+          "Cobre el valor: queda en la caja de su turno y se imprime el recibo.",
+          "Cuando esté por vencer, aparece en Por vencer y en Inicio. Renuévela desde la misma lista.",
+        ]}
+      >
+        Los clientes fijos pagan por adelantado y mientras la mensualidad esté vigente su vehículo entra y
+        sale sin cobro. Para vender o renovar necesita tener el turno abierto.
+      </Guia>
       {turno.data === null && (
         <p className="mb-4 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           Para vender o renovar abra su turno en{" "}
@@ -185,13 +206,11 @@ export function PantallaMensualidades() {
           );
         })}
         {visibles.length === 0 && (
-          <tr>
-            <Celda className="text-slate-500">
-              {filas.length === 0
-                ? "Aún no hay mensualidades. Use Vender mensualidad para registrar el primer cliente fijo."
-                : "Ninguna mensualidad coincide."}
-            </Celda>
-          </tr>
+          <FilaVacia>
+            {filas.length === 0
+              ? "Aún no hay mensualidades. Use Vender mensualidad para registrar el primer cliente fijo."
+              : "Ninguna mensualidad coincide."}
+          </FilaVacia>
         )}
       </Tabla>
 

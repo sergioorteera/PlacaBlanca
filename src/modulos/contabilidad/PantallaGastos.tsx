@@ -18,6 +18,8 @@ import {
   Encabezado,
   Entrada,
   EntradaFecha,
+  FilaVacia,
+  Guia,
   Insignia,
   Tabla,
   Tarjeta,
@@ -47,11 +49,16 @@ export function PantallaGastos() {
   const total = validos.reduce((s, g) => s + g.valor, 0);
 
   return (
-    <div className="max-w-6xl">
+    <div className="mx-auto max-w-6xl">
       <Encabezado
         titulo="Gastos"
         descripcion="Lo que se paga para operar el parqueadero. Los gastos pagados con el efectivo del cajón los registra el cajero en Turno y cierre."
       />
+      <Guia>
+        Registre aquí lo que paga el negocio fuera de la caja del turno: arriendo, nómina, servicios,
+        mantenimiento. Así los reportes muestran la utilidad real. Si el gasto salió del efectivo del cajón
+        durante un turno, el cajero lo registra en Turno y cierre para que el arqueo cuadre.
+      </Guia>
       <FormularioGasto />
       <h2 className="mb-3 text-lg font-semibold">
         Gastos del {describirRango(rango)}: {formatearPesos(total)}
@@ -92,9 +99,7 @@ export function PantallaGastos() {
           );
         })}
         {gastos.data?.length === 0 && (
-          <tr>
-            <Celda className="text-slate-500">No hay gastos en el periodo.</Celda>
-          </tr>
+          <FilaVacia>No hay gastos en este periodo. Regístrelos con el formulario de arriba.</FilaVacia>
         )}
       </Tabla>
       <div className="mt-6">
@@ -191,7 +196,11 @@ function FormularioGasto() {
               onCambio={(n) => setValorTexto(n == null ? "" : String(n))}
             />
           </Campo>
-          <Campo etiqueta="Pagado con" error={errores.medio_pago_id}>
+          <Campo
+            etiqueta="Pagado con"
+            error={errores.medio_pago_id}
+            ayuda="Solo para el reporte. No descuenta del cajón de ningún turno."
+          >
             <select className={claseEntrada} value={medioId} onChange={(e) => setMedioId(e.target.value)}>
               <option value="">Elija…</option>
               {mediosActivos.map((m) => (
@@ -201,7 +210,11 @@ function FormularioGasto() {
               ))}
             </select>
           </Campo>
-          <Campo etiqueta="Soporte (opcional)" error={errores.soporte}>
+          <Campo
+            etiqueta="Soporte (opcional)"
+            error={errores.soporte}
+            ayuda="El número de la factura o recibo, para encontrarlo si el contador lo pide."
+          >
             <Entrada
               className={claseEntrada}
               value={soporte}

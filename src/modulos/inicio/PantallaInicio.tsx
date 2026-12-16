@@ -12,7 +12,7 @@ import {
   useOcupacion,
   useParqueadero,
 } from "@/modulos/parqueadero/consultas";
-import { Aviso, Placa, Tarjeta, mensajeError } from "@/ui/componentes";
+import { Aviso, Guia, Placa, Tarjeta, mensajeError } from "@/ui/componentes";
 
 const claseAccion =
   "inline-block rounded-lg bg-marca px-4 py-2 text-sm font-semibold text-white hover:bg-slate-900";
@@ -201,13 +201,26 @@ export function PantallaInicio() {
   const nombre = sesion?.nombre.split(" ")[0];
 
   return (
-    <div className="max-w-5xl">
+    <div className="mx-auto max-w-5xl">
       <div className="mb-6 border-b border-slate-200 pb-4">
         <h1 className="text-[1.625rem] leading-tight font-bold tracking-tight">
           {nombre ? `Hola, ${nombre}` : (parqueadero.data?.nombre ?? "PlacaBlanca")}
         </h1>
         <p className="mt-1 text-sm text-slate-500">Así está el parqueadero en este momento.</p>
       </div>
+
+      {opera ? (
+        <Guia>
+          Para recibir vehículos abra su turno y vaya a Entradas y salidas. Desde cualquier pantalla, F2 lleva
+          a registrar una entrada y F4 a dar salida y cobrar. Al terminar su jornada cierre el turno en Turno
+          y cierre.
+        </Guia>
+      ) : (
+        <Guia>
+          Aquí ve la ocupación del parqueadero. Use el menú de la izquierda para revisar la caja, los reportes
+          y la configuración.
+        </Guia>
+      )}
 
       <div className={`grid items-start gap-5 ${opera ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : ""}`}>
         <div className="space-y-5">

@@ -25,6 +25,7 @@ import {
   Dialogo,
   Encabezado,
   Entrada,
+  Guia,
   Insignia,
   Tabla,
   claseEntrada,
@@ -41,10 +42,18 @@ export function PantallaTiposVehiculo() {
   const total = tipos.data?.filter((t) => t.activo).reduce((s, t) => s + t.cupos, 0) ?? 0;
 
   return (
-    <div className="max-w-3xl">
-      <Encabezado titulo="Tipos de vehículo y cupos" descripcion={`Capacidad total: ${total} cupos`}>
+    <div className="mx-auto max-w-3xl">
+      <Encabezado
+        titulo="Tipos de vehículo y cupos"
+        descripcion={`Los vehículos que recibe el parqueadero y cuántos caben de cada uno. Capacidad total: ${total} cupos.`}
+      >
         <Boton onClick={() => setEditando("nuevo")}>Agregar tipo</Boton>
       </Encabezado>
+      <Guia>
+        Los tipos de vehículo son los botones que el cajero elige al registrar una entrada. Los cupos son
+        cuántos caben de cada tipo: con 0 no hay límite. Un tipo que ya no recibe desactívelo; no se borra
+        porque tiene historial.
+      </Guia>
       <Tabla columnas={["Tipo", "Cupos", "Estado", ""]}>
         {tipos.data?.map((t) => (
           <tr key={t.id}>
@@ -111,7 +120,11 @@ function DialogoTipo({ tipo, onCerrar }: { tipo: TipoVehiculo | null; onCerrar: 
             autoFocus
           />
         </Campo>
-        <Campo etiqueta="Cupos" error={errores.cupos}>
+        <Campo
+          etiqueta="Cupos"
+          error={errores.cupos}
+          ayuda="Cuántos vehículos de este tipo caben. Con 0 no hay límite y no se muestran cupos libres."
+        >
           <EntradaEntero
             max={10_000}
             valor={datos.cupos}
@@ -144,13 +157,18 @@ export function PantallaMediosPago() {
   const [editando, setEditando] = useState<MedioPago | "nuevo" | null>(null);
 
   return (
-    <div className="max-w-3xl">
+    <div className="mx-auto max-w-3xl">
       <Encabezado
         titulo="Medios de pago"
         descripcion="Los marcados como efectivo se suman al dinero que debe haber en la caja"
       >
         <Boton onClick={() => setEditando("nuevo")}>Agregar medio</Boton>
       </Encabezado>
+      <Guia>
+        Son las formas en que le pagan: efectivo, Nequi, Daviplata, tarjeta. Al cerrar el turno se muestra lo
+        recibido por cada una. Solo lo que entra al cajón debe marcarse como efectivo, porque eso es lo que se
+        cuenta en el arqueo.
+      </Guia>
       <Tabla columnas={["Medio", "Tipo", "Estado", ""]}>
         {medios.data?.map((m) => (
           <tr key={m.id}>

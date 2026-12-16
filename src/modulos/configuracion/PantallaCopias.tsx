@@ -16,6 +16,8 @@ import {
   Celda,
   Dialogo,
   Encabezado,
+  FilaVacia,
+  Guia,
   Tabla,
   Tarjeta,
   mensajeError,
@@ -76,7 +78,7 @@ export function PantallaCopias() {
     elegirArchivo.error;
 
   return (
-    <div className="max-w-5xl">
+    <div className="mx-auto max-w-5xl">
       <Encabezado
         titulo="Copias de seguridad"
         descripcion="PlacaBlanca hace una copia al día, sola, y guarda las últimas 30. Guarde también una fuera de este equipo: en una memoria USB o en una carpeta de OneDrive o Google Drive."
@@ -88,6 +90,12 @@ export function PantallaCopias() {
           {crear.isPending ? "Copiando…" : "Hacer copia ahora"}
         </Boton>
       </Encabezado>
+      <Guia>
+        Una copia de seguridad guarda todo: entradas, cobros, cierres, mensualidades, usuarios y la
+        configuración. Si el equipo se daña o se borra la base, la restaura desde aquí. Lo más importante es
+        elegir una carpeta adicional en una USB o en la nube, para que haya una copia fuera de este
+        computador.
+      </Guia>
       {crear.data && (
         <Aviso tipo="exito">
           Copia guardada.
@@ -144,9 +152,9 @@ export function PantallaCopias() {
           </tr>
         ))}
         {copias.data?.length === 0 && (
-          <tr>
-            <Celda className="text-slate-500">Aún no hay copias.</Celda>
-          </tr>
+          <FilaVacia>
+            Aún no hay copias. La primera se hace sola al iniciar sesión, o ahora con Hacer copia ahora.
+          </FilaVacia>
         )}
       </Tabla>
       {restaurando && <DialogoRestaurar copia={restaurando} onCerrar={() => setRestaurando(null)} />}

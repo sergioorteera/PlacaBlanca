@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { type ButtonHTMLAttributes, type ReactNode, createContext, useContext } from "react";
 
 export function Tarjeta({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
@@ -28,6 +28,7 @@ export function Boton({
   );
 }
 
+export { AyudaCampo, Guia, ProveedorGuias, useGuias } from "./guias";
 export { Campo, ConAvisos, Entrada, EntradaFecha, EntradaHora, claseEntrada, useAvisoCampo } from "./campo";
 
 export function Aviso({ tipo, children }: { tipo: "exito" | "error"; children: ReactNode }) {
@@ -79,22 +80,38 @@ export function Encabezado({
   );
 }
 
+const ColumnasTabla = createContext(1);
+
 export function Tabla({ columnas, children }: { columnas: string[]; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-[10px] border border-slate-200 bg-white">
-      <table className="w-full text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
-          <tr>
-            {columnas.map((c) => (
-              <th key={c} className="px-4 py-2.5 font-semibold">
-                {c}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">{children}</tbody>
-      </table>
-    </div>
+    <ColumnasTabla.Provider value={columnas.length}>
+      <div className="overflow-x-auto rounded-[10px] border border-slate-200 bg-white">
+        <table className="w-full text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
+            <tr>
+              {columnas.map((c) => (
+                <th key={c} className="px-4 py-2.5 font-semibold">
+                  {c}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">{children}</tbody>
+        </table>
+      </div>
+    </ColumnasTabla.Provider>
+  );
+}
+
+/** Fila de una tabla vacía: dice qué pasa y qué hacer, a lo ancho de toda la tabla. */
+export function FilaVacia({ children }: { children: ReactNode }) {
+  const columnas = useContext(ColumnasTabla);
+  return (
+    <tr>
+      <td colSpan={columnas} className="px-4 py-8 text-center text-slate-500">
+        {children}
+      </td>
+    </tr>
   );
 }
 

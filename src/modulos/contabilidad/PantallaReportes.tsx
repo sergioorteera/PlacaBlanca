@@ -6,7 +6,7 @@ import { type Desglose, formatearMinutos } from "@/core/contabilidad/reporte";
 import { formatearPesos } from "@/core/dinero";
 import { nativo } from "@/data/plataforma/nativo";
 import { useSesion } from "@/modulos/acceso/sesion";
-import { Aviso, Boton, Celda, Encabezado, Tabla, Tarjeta, mensajeError } from "@/ui/componentes";
+import { Aviso, Boton, Celda, Encabezado, Guia, Tabla, Tarjeta, mensajeError } from "@/ui/componentes";
 import { useReporte } from "./consultas";
 import { exportarContabilidad } from "./exportar";
 import { SelectorRango } from "./SelectorRango";
@@ -54,7 +54,7 @@ export function PantallaReportes() {
   const abrir = useMutation({ mutationFn: (ruta: string) => nativo.abrirExportacion(ruta) });
 
   return (
-    <div className="max-w-6xl">
+    <div className="mx-auto max-w-6xl">
       <Encabezado titulo="Reportes" descripcion={`Ingresos, gastos y utilidad del ${describirRango(rango)}.`}>
         <Boton
           type="button"
@@ -67,6 +67,11 @@ export function PantallaReportes() {
           {exportar.isPending ? "Exportando…" : "Exportar a Excel"}
         </Boton>
       </Encabezado>
+      <Guia>
+        Elija el periodo con los botones o con las fechas. Los ingresos son lo cobrado en salidas y
+        mensualidades; la utilidad es ingresos menos gastos. Lo anulado no se cuenta. Exportar a Excel guarda
+        el detalle para su contador.
+      </Guia>
       <SelectorRango
         rango={rango}
         onCambio={(n) => {

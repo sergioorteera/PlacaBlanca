@@ -178,3 +178,9 @@ Parqueadero**. Vuelva a ingresar; nada se pierde.
 
 **Se olvidó la clave del administrador.** Otro administrador puede ponerle una nueva en
 Usuarios. Por eso conviene tener dos usuarios administradores.
+
+## Guías de uso
+
+Cada pantalla trae una guía corta que explica para qué sirve y cómo se usa, y los campos que no
+son obvios tienen una ayuda debajo. Cuando ya conozca el sistema, ocúltelas con **Ocultar guías**
+o con el interruptor **Guías de uso** del menú. Para verlas de nuevo, encienda el interruptor.

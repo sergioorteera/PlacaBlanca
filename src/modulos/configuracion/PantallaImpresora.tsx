@@ -6,6 +6,7 @@ import {
   Campo,
   Encabezado,
   Entrada,
+  Guia,
   Tarjeta,
   claseEntrada,
   mensajeError,
@@ -109,11 +110,24 @@ export function PantallaImpresora() {
   };
 
   return (
-    <div className="grid max-w-5xl grid-cols-[1fr_auto] gap-6">
+    <div className="mx-auto grid max-w-5xl grid-cols-[1fr_auto] gap-6">
       <div>
-        <Encabezado titulo="Impresora de recibos" descripcion="Conexión, papel y prueba de impresión" />
+        <Encabezado
+          titulo="Impresora de recibos"
+          descripcion="La impresora de tiquetes, recibos y cierres: cómo está conectada, el papel y una prueba."
+        />
+        <Guia
+          pasos={[
+            "Elija cómo está conectada la impresora de tiquetes y cuál es.",
+            "Indique el ancho del papel (58 u 80 mm).",
+            "Imprima la prueba. Si las tildes o la ñ salen mal, cambie la página de códigos.",
+          ]}
+        />
         <Tarjeta titulo="Conexión">
-          <Campo etiqueta="Tipo de conexión">
+          <Campo
+            etiqueta="Tipo de conexión"
+            ayuda="USB si el cable va directo al equipo; Windows si la instaló con su controlador; red si tiene cable de red o wifi."
+          >
             <select
               className={claseEntrada}
               value={config.conexion}
@@ -199,7 +213,10 @@ export function PantallaImpresora() {
                 <option value={58}>58 mm (32 columnas)</option>
               </select>
             </Campo>
-            <Campo etiqueta="Página de códigos">
+            <Campo
+              etiqueta="Página de códigos"
+              ayuda="Cómo la impresora entiende tildes y ñ. Si salen símbolos raros en la prueba, cambie esta opción."
+            >
               <select
                 className={claseEntrada}
                 value={config.paginaCodigos}
@@ -213,7 +230,10 @@ export function PantallaImpresora() {
                 <option value="WPC1252">Windows-1252</option>
               </select>
             </Campo>
-            <Campo etiqueta="Número en la impresora">
+            <Campo
+              etiqueta="Número en la impresora"
+              ayuda="Viene en la hoja de autoprueba de la impresora. Normalmente no hay que cambiarlo."
+            >
               <EntradaEntero
                 max={255}
                 valor={config.numeroPaginaCodigos}

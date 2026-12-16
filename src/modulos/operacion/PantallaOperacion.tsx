@@ -7,7 +7,18 @@ import { formatearDuracion } from "@/core/operacion/cobro";
 import type { Estadia } from "@/data/repositorios/estadias";
 import { useSesion } from "@/modulos/acceso/sesion";
 import { useParqueadero } from "@/modulos/parqueadero/consultas";
-import { Aviso, Boton, Celda, Encabezado, Entrada, Placa, Tabla, mensajeError } from "@/ui/componentes";
+import {
+  Aviso,
+  Boton,
+  Celda,
+  Encabezado,
+  Entrada,
+  FilaVacia,
+  Guia,
+  Placa,
+  Tabla,
+  mensajeError,
+} from "@/ui/componentes";
 import { AbrirTurno } from "./AbrirTurno";
 import { escucharFoco } from "./foco";
 import { useAhora, useTurnoAbierto, useVehiculosDentro } from "./consultas";
@@ -68,7 +79,7 @@ export function PantallaOperacion() {
   if (turno.error) return <Aviso tipo="error">{mensajeError(turno.error)}</Aviso>;
   if (!turno.data)
     return (
-      <div>
+      <div className="mx-auto max-w-xl">
         <Encabezado titulo="Entradas y salidas" descripcion="Abra su turno para empezar a operar." />
         <AbrirTurno />
       </div>
@@ -82,7 +93,7 @@ export function PantallaOperacion() {
   const error = darSalida.error ?? reimprimir.error ?? dentro.error;
 
   return (
-    <div className="max-w-[90rem]">
+    <div className="mx-auto max-w-[90rem]">
       <div className="mb-5 flex items-end justify-between gap-4">
         <div>
           <h1 className="text-[1.625rem] leading-tight font-bold tracking-tight">Entradas y salidas</h1>
@@ -98,6 +109,12 @@ export function PantallaOperacion() {
           Turno y cierre
         </Link>
       </div>
+
+      <Guia>
+        Cuando llega un vehículo escriba la placa en el recuadro amarillo y presione Enter: se imprime el
+        tiquete. Cuando sale, escanee el tiquete o escriba la placa en Salida y cobro, elija cómo paga y
+        confirme. También puede usar Dar salida en la lista de vehículos dentro.
+      </Guia>
 
       {/* En pantallas medianas entrada y salida van lado a lado con la lista debajo; en las
           anchas la salida ocupa una columna propia junto a la entrada y la lista. */}
@@ -180,13 +197,11 @@ export function PantallaOperacion() {
                 </tr>
               ))}
               {lista.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                    {buscado
-                      ? "Ningún vehículo coincide con la búsqueda."
-                      : "No hay vehículos dentro. Registre la primera entrada con la placa."}
-                  </td>
-                </tr>
+                <FilaVacia>
+                  {buscado
+                    ? "Ningún vehículo coincide con la búsqueda."
+                    : "No hay vehículos dentro. Registre la primera entrada con la placa."}
+                </FilaVacia>
               )}
             </Tabla>
           </section>
