@@ -54,11 +54,29 @@ export function listarTurnos(limite = 200) {
       .leftJoin("usuarios as cp", "cp.id", "t.cerrado_por")
       .selectAll("t")
       .select(["u.nombre as cajero", "cp.nombre as cerrado_por_nombre"])
+      // Lo cobrado por medios que no son efectivo (Nequi, tarjeta…): no va en el cajón, por eso
+      // se muestra aparte del cuadre de efectivo.
+      .select(
+        sql<string | null>`(
+          SELECT json_group_array(json_object('nombre', m.nombre, 'total', x.total))
+          FROM (SELECT p.medio_pago_id, sum(p.valor) AS total FROM pagos p
+                WHERE p.turno_id = t.id AND p.estado = 'valido' GROUP BY p.medio_pago_id) x
+          JOIN medios_pago m ON m.id = x.medio_pago_id
+          WHERE m.es_efectivo = 0
+        )`.as("otros_medios_json"),
+      )
       .orderBy("t.abierto_en", "desc")
       .limit(limite),
+  ).then((filas) =>
+    filas.map(({ otros_medios_json, ...t }) => ({ ...t, otrosMedios: leerOtrosMedios(otros_medios_json) })),
   );
 }
 export type FilaTurno = Awaited<ReturnType<typeof listarTurnos>>[number];
+
+function leerOtrosMedios(json: string | null): { nombre: string; total: number }[] {
+  const medios = json ? (JSON.parse(json) as { nombre: string; total: number }[]) : [];
+  return medios.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
 
 // ---------- Anulaciones ----------
 

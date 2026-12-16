@@ -95,6 +95,34 @@ describe("documentos de la operación", () => {
     expect(cierre(-500)).toMatch(/Faltan \$ 500/);
     expect(cierre(1000)).toMatch(/Sobran \$ 1\.000/);
   });
+
+  it("el cierre ciego muestra aparte lo cobrado por Nequi, sin revelar el esperado", () => {
+    const texto = textos(
+      plantillaCierre(p, 80, {
+        consecutivo_cierre: "C000002",
+        cajero: "Carlos",
+        abierto_en: "2026-12-15T06:00:00-05:00",
+        cerrado_en: "2026-12-15T14:00:00-05:00",
+        base_inicial: 50000,
+        porMedio: [
+          { nombre: "Efectivo", total: 3000, cantidad: 1, es_efectivo: 1 },
+          { nombre: "Nequi", total: 6000, cantidad: 2, es_efectivo: 0 },
+          { nombre: "Tarjeta", total: 0, cantidad: 0, es_efectivo: 0 },
+        ],
+        total: 9000,
+        entradas: 3,
+        salidas: 3,
+        efectivo_esperado: 53000,
+        efectivo_contado: 53000,
+        diferencia: 0,
+        ciego: true,
+      }),
+    ).join("\n");
+    expect(texto).toMatch(/OTROS MEDIOS \(NO VAN EN CAJA\)/);
+    expect(texto).toMatch(/Nequi \(2\)\s+\$ 6\.000/);
+    expect(texto).not.toMatch(/Tarjeta/);
+    expect(texto).not.toMatch(/Esperado/);
+  });
 });
 
 const baseTiquete = {

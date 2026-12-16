@@ -42,6 +42,7 @@ const { guardarPlan, listarPlanes, venderMensualidad } = await import("@/data/re
 
 const CARRO = "01a276ff-b801-71ec-8182-86d958b40bbb";
 const EFECTIVO = "01a276ff-b804-7167-ab08-1343b71759ab";
+const NEQUI = "01a276ff-b805-7722-8d52-0ba339d3fe74";
 
 let turnoId: string;
 
@@ -59,10 +60,10 @@ beforeEach(async () => {
   turnoId = (await obtenerTurnoAbierto("cajero"))!.id;
 });
 
-async function cobrar(placa: string, minutos: number) {
+async function cobrar(placa: string, minutos: number, medio_pago_id = EFECTIVO) {
   const e = await registrarEntrada(cajero, turnoId, { placa, tipo_vehiculo_id: CARRO });
   const l = await liquidar(e, new Date(Date.parse(e.entrada_en) + minutos * 60_000).toISOString());
-  return registrarSalida(cajero, turnoId, e, l, { medio_pago_id: EFECTIVO, recibido: null });
+  return registrarSalida(cajero, turnoId, e, l, { medio_pago_id, recibido: null });
 }
 
 describe("arqueo", () => {
@@ -84,6 +85,27 @@ describe("caja", () => {
     expect(await listarMovimientos(turnoId)).toHaveLength(2);
     expect((await resumenTurno(turnoId)).efectivoEsperado).toBe(50_000 + 3_000 - 20_000 + 5_000);
     expect(() => bp.base.exec("UPDATE movimientos_caja SET valor = 1")).toThrow(/no se modifica/);
+  });
+
+  it("lo cobrado por Nequi no entra al cuadre de efectivo y se muestra aparte", async () => {
+    await cobrar("ABC123", 60, NEQUI);
+    await cobrar("XYZ789", 60, NEQUI);
+    await cobrar("JKL456", 60);
+    const r = await resumenTurno(turnoId);
+    expect(r.efectivoEsperado).toBe(50_000 + 3_000);
+    expect(r.otrosMedios).toMatchObject([{ nombre: "Nequi", total: 6_000, cantidad: 2 }]);
+    expect(r.totalOtrosMedios).toBe(6_000);
+    // El cajero cuenta solo billetes y monedas: la caja cuadra, no sobra lo de Nequi.
+    const t = await cerrarTurno(cajero, turnoId, 53_000, { "50000": 1, "2000": 1, "1000": 1 });
+    expect(t).toMatchObject({ efectivo_esperado: 53_000, diferencia: 0 });
+    const [fila] = await listarTurnos();
+    expect(fila).toMatchObject({ diferencia: 0, otrosMedios: [{ nombre: "Nequi", total: 6_000 }] });
+  });
+
+  it("un turno sin otros medios no muestra nada aparte", async () => {
+    await cobrar("ABC123", 60);
+    expect((await resumenTurno(turnoId)).otrosMedios).toEqual([]);
+    expect((await listarTurnos())[0].otrosMedios).toEqual([]);
   });
 
   it("cierra con arqueo que debe sumar lo contado", async () => {
