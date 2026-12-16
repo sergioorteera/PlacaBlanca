@@ -191,6 +191,17 @@ placa con mensualidad vigente no se cobra.
   una versión más nueva, guarda antes una copia "antes-de-restaurar", aplica las migraciones que
   le falten a la copia y cierra la sesión.
 
+## Asistente de primer uso
+
+- La primera vez que un administrador entra (`parqueadero.asistente_completado = 0`),
+  `src/app/Acceso.tsx` muestra `modulos/acceso/AsistenteInicial` en lugar de la aplicación:
+  datos del parqueadero, tipos de vehículo con cupos y tarifa por hora/fracción, y un resumen
+  de lo que sigue.
+- `completarAsistente` guarda todo en una sola transacción (si algo falla no queda nada a
+  medias). "Configurar después" solo marca el asistente como hecho.
+- Las bases que ya tenían usuarios al llegar la migración `0009_asistente` lo dan por hecho,
+  para no mostrarlo a parqueaderos que ya estaban funcionando.
+
 ## Escalabilidad
 
 | Necesidad futura                | Cómo la soporta el diseño                                                                  |

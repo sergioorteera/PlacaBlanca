@@ -19,6 +19,8 @@ export interface TablaParqueadero {
   minutos_bloqueo: number;
   /** Carpeta adicional para las copias de seguridad (USB o nube); vacío si no hay. */
   carpeta_copias: string;
+  /** 1 cuando el administrador terminó (u omitió) el asistente de primer uso. */
+  asistente_completado: 0 | 1;
   unica: 1;
 }
 

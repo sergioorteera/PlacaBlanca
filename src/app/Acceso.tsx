@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { RouterProvider } from "@tanstack/react-router";
 import { enEscritorio } from "@/data/plataforma/nativo";
+import { AsistenteInicial } from "@/modulos/acceso/AsistenteInicial";
 import { PantallaIngreso } from "@/modulos/acceso/PantallaIngreso";
 import { PantallaPrimerAdmin } from "@/modulos/acceso/PantallaPrimerAdmin";
 import { useCerrarSesion, useHayUsuarios, useSesionConsulta } from "@/modulos/acceso/sesion";
@@ -28,10 +29,20 @@ export function Acceso() {
   if (hayUsuarios.data === false) return <PantallaPrimerAdmin />;
   if (!sesion.data)
     return <PantallaIngreso aviso={bloqueada ? "La sesión se cerró por inactividad." : undefined} />;
+  return <ConSesion esAdmin={sesion.data.rol === "admin"} onBloqueo={() => setBloqueada(true)} />;
+}
+
+/** Solo se monta con la sesión abierta: sus consultas necesitan sesión en la capa nativa. */
+function ConSesion({ esAdmin, onBloqueo }: { esAdmin: boolean; onBloqueo: () => void }) {
+  const parqueadero = useParqueadero();
+  // El administrador ve el asistente de primer uso hasta que lo termina u omite. Si la
+  // consulta falla, sigue a la aplicación: el asistente se ofrecerá en el próximo ingreso.
+  const asistente = esAdmin && parqueadero.data?.asistente_completado === 0;
+  if (parqueadero.isPending) return null;
   return (
     <>
-      <BloqueoInactividad onBloqueo={() => setBloqueada(true)} />
-      <RouterProvider router={router} />
+      <BloqueoInactividad onBloqueo={onBloqueo} />
+      {asistente ? <AsistenteInicial /> : <RouterProvider router={router} />}
     </>
   );
 }
