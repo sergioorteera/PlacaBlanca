@@ -55,6 +55,10 @@ pub const MIGRACIONES: &[(&str, &str)] = &[
         "0010_tipo_documento",
         include_str!("../../migrations/0010_tipo_documento.sql"),
     ),
+    (
+        "0011_indices_volumen",
+        include_str!("../../migrations/0011_indices_volumen.sql"),
+    ),
 ];
 
 pub struct Base {
