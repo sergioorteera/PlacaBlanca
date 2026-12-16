@@ -122,7 +122,7 @@ export interface DatosCierre {
   abierto_en: string;
   cerrado_en: string;
   base_inicial: number;
-  porMedio: { nombre: string; total: number; cantidad: number }[];
+  porMedio: { nombre: string; total: number; cantidad: number; es_efectivo?: number | boolean }[];
   total: number;
   entradas: number;
   salidas: number;
@@ -172,6 +172,16 @@ export function plantillaCierre(p: DatosParqueadero, ancho: AnchoPapel, c: Datos
       separador(cols),
     );
   }
+  // Lo cobrado por Nequi, tarjeta, etc. no está en el cajón: va aparte para que nadie lo sume
+  // al efectivo contado. También en el cierre ciego, porque no revela el efectivo esperado.
+  const otros = c.porMedio.filter((m) => m.es_efectivo != null && !m.es_efectivo && m.total > 0);
+  if (c.ciego && otros.length > 0) {
+    lineas.push(
+      { tipo: "texto", texto: "OTROS MEDIOS (NO VAN EN CAJA)", negrita: true },
+      ...otros.map((m) => fila(`${m.nombre} (${m.cantidad})`, formatearPesos(m.total))),
+      separador(cols),
+    );
+  }
   if (c.arqueo && Object.keys(c.arqueo).length > 0) {
     lineas.push({ tipo: "texto", texto: "ARQUEO", negrita: true });
     for (const [den, cant] of Object.entries(c.arqueo).sort((a, b) => Number(b[0]) - Number(a[0])))
@@ -191,6 +201,8 @@ export function plantillaCierre(p: DatosParqueadero, ancho: AnchoPapel, c: Datos
       fila("Contado", formatearPesos(c.efectivo_contado)),
       fila("Diferencia", diferencia, true),
     );
+    if (otros.length > 0)
+      lineas.push(...parrafo("Solo efectivo: Nequi, tarjeta y demás medios no se cuentan en caja.", ancho));
   }
   lineas.push(
     { tipo: "avanzar", lineas: 2 },

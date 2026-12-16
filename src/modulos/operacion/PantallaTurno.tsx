@@ -214,10 +214,23 @@ export function PantallaTurno() {
       <MovimientosCaja turno={t} />
 
       <Tarjeta titulo={ciego ? "Cerrar turno (cierre ciego)" : "Cerrar turno"}>
-        {ciego && (
-          <p className="mb-3 text-sm text-slate-600">
-            Cuente el efectivo del cajón, incluida la base. El administrador revisa si cuadra.
-          </p>
+        <p className="mb-3 text-sm text-slate-600">
+          Cuente solo el efectivo del cajón (billetes y monedas), incluida la base. No sume lo cobrado por
+          Nequi, tarjeta u otros medios: eso no está en el cajón.
+          {ciego && " El administrador revisa si cuadra."}
+        </p>
+        {r && r.otrosMedios.length > 0 && (
+          <div className="mb-3 rounded border border-slate-200 bg-slate-50 p-3 text-sm">
+            <div className="mb-1 font-medium">Cobrado por otros medios (no lo cuente en el cajón)</div>
+            {r.otrosMedios.map((m) => (
+              <div key={m.id} className="flex justify-between">
+                <span>
+                  {m.nombre} <span className="text-slate-500">({m.cantidad})</span>
+                </span>
+                <span>{formatearPesos(m.total)}</span>
+              </div>
+            ))}
+          </div>
         )}
         <form onSubmit={enviar}>
           <Casilla
@@ -230,7 +243,7 @@ export function PantallaTurno() {
           ) : (
             <Campo
               etiqueta="Efectivo contado en caja"
-              ayuda="Todo el efectivo del cajón, incluida la base con la que abrió."
+              ayuda="Todo el efectivo del cajón, incluida la base con la que abrió. Sin Nequi, tarjeta ni otros medios."
               error={contadoTexto && contadoInvalido ? "Escriba un valor en pesos" : undefined}
             >
               <EntradaPesos
